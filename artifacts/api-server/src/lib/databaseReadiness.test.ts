@@ -396,7 +396,8 @@ test("noscript shell carries the pitch, the prices and a plain sign-up anchor", 
   assert.ok(html.includes('href="/create-venue"'));
   assert.ok(html.includes("five galleries, no card"));
   assert.ok(html.includes('href="mailto:hello@example.com"'));
-  assert.ok(html.includes("/dreemer-lockup-email.png"));
+  assert.ok(html.includes('/brand/venue-lockup-ink.png" alt="Glimpse Venue"'));
+  assert.doesNotMatch(shell.renderNoscriptShell(publicConfig, "/dreemer"), /Dreemer|Glimpse Bridal|glimpsebridal/i);
 });
 
 test("noscript shell omits the contact link without an address and switches copy on gallery paths", () => {

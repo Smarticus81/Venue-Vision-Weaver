@@ -147,7 +147,7 @@ test("research: falls back gracefully and flags the operator when no usable imag
     subject: "A preview of weddings at Willow House",
     greeting: "Hi there,",
     paragraphs: ["First paragraph.", "Second paragraph."],
-    signOffLines: ["Thanks,", "Sam at Dreemer"],
+    signOffLines: ["Thanks,", "Sam at Glimpse Venue"],
     ctaLabel: "Ask for a free preview",
     ctaUrl: "mailto:sam@dreemer.co",
     images: [],
@@ -157,7 +157,7 @@ test("research: falls back gracefully and flags the operator when no usable imag
   });
   const imageTags = rendered.html.match(/<img\b[^>]*>/g) ?? [];
   assert.equal(imageTags.length, 2, "only the light/dark brand lockups remain");
-  assert.ok(imageTags.every(tag => /alt="Dreemer"/.test(tag) && /https:\/\/www\.dreemer\.co\/brand\/dreemer-lockup-(ink|reversed)\.png/.test(tag)), "no empty venue image slots");
+  assert.ok(imageTags.every(tag => /alt="Glimpse Venue"/.test(tag) && /https:\/\/www\.dreemer\.co\/brand\/venue-lockup-(ink|reversed)\.png/.test(tag)), "no empty venue image slots");
   assert.match(rendered.html, /First paragraph\./);
 });
 
@@ -185,7 +185,7 @@ test("template: responsive, dark-mode aware, escaped, with plain text and alt te
     subject: "Weddings at The Barn <test>",
     greeting: "Hi Dana,",
     paragraphs: ["I came across The Barn. <script>alert(1)</script>", "Second paragraph.", "Third."],
-    signOffLines: ["Thanks,", "Sam at Dreemer"],
+    signOffLines: ["Thanks,", "Sam at Glimpse Venue"],
     ctaLabel: "Ask for a free preview",
     ctaUrl: "javascript:alert(1)",
     images: [
@@ -199,8 +199,8 @@ test("template: responsive, dark-mode aware, escaped, with plain text and alt te
     postalAddress: "Dreemer · 1 Main St · Hudson, NY 12534",
   });
   const imageTags = rendered.html.match(/<img\b[^>]*>/g) ?? [];
-  assert.equal(imageTags.filter(tag => !/alt="Dreemer"/.test(tag)).length, 3, "at most three venue images");
-  assert.equal(imageTags.filter(tag => /alt="Dreemer"/.test(tag)).length, 2, "light and dark logo artwork");
+  assert.equal(imageTags.filter(tag => !/alt="Glimpse Venue"/.test(tag)).length, 3, "at most three venue images");
+  assert.equal(imageTags.filter(tag => /alt="Glimpse Venue"/.test(tag)).length, 2, "light and dark logo artwork");
   assert.match(rendered.html, /alt="The Barn at golden hour"/);
   assert.match(rendered.html, /Photo: thebarn\.test/);
   assert.match(rendered.html, /@media \(prefers-color-scheme: dark\)/);
@@ -383,7 +383,7 @@ function fakeSendWorld(overrides: SendWorldOverrides = {}) {
     subject: overrides.subject ?? "A preview of weddings at Willow House",
     body: overrides.body ?? "I came across Willow House while looking at venues in Hudson.\n\nThe Barn looks like a place couples would love.",
     greeting: "Hi Dana,",
-    signOff: "Thanks,\nSam at Dreemer",
+    signOff: "Thanks,\nSam at Glimpse Venue",
     ctaLabel: "Ask for a free preview",
     ctaUrl: "https://studio.test/claim/claimtoken1234567890?utm_source=dreemer-outreach",
     imageAssetIds: [5],
@@ -651,7 +651,7 @@ test("copy: validator rejects hype, stats, length, and ungrounded spaces; fallba
   assert.ok(hype.some((v) => /subject 2 is \d+ characters/.test(v)));
   assert.ok(hype.some((v) => /shout/.test(v)));
 
-  const noSpaces = copywriter.validateCopy({ ...fallback, body: "I work at Dreemer. ".repeat(6) }, input);
+  const noSpaces = copywriter.validateCopy({ ...fallback, body: "I work at Glimpse Venue. ".repeat(6) }, input);
   assert.ok(noSpaces.some((v) => /actual spaces/.test(v)));
 
   const long = copywriter.validateCopy({ ...fallback, body: `${fallback.body} ${"more words here ".repeat(40)}` }, input);

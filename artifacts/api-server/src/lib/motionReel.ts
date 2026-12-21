@@ -194,7 +194,6 @@ export function layoutVenueTitle(
   return { lines, capHeight: Math.max(16, fit(lines)) };
 }
 
-/** Width of the Dreemer lockup on the title card, in output pixels. */
 /** The Glimpse Venue lockup and venue
  * name, all drawn as paths. `scale` renders the same 1280x720 layout at a
  * multiple of that size (the reel uses its supersampled size).

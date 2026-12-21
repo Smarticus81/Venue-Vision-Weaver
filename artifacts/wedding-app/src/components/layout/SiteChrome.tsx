@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { DreemerLogo } from "@/components/brand/DreemerLogo";
+import { GlimpseVenueLogo } from "@/components/brand/GlimpseVenueLogo";
 import { useIsOperator } from "@/lib/operatorAccess";
 import { usePublicConfig } from "@/lib/publicConfig";
 import { track } from "@/lib/track";
@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
  * Owner-facing site chrome (funnel-ux.md 3.1). The header is logo + two
  * in-page anchors + Sign in + one coral Start free; below 480px the anchors
  * hide so a 360px phone shows logo, Sign in and Start free on one line.
- * Couple pages get their own chrome (CoupleChrome) so Dreemer's signup is
+ * Couple pages get their own chrome (CoupleChrome) so venue signup is
  * never the loudest button on a venue's conversion page.
  */
 
@@ -23,7 +23,7 @@ export function SiteHeader() {
         Skip to content
       </a>
       <header className="site-header page-width">
-        <DreemerLogo />
+        <GlimpseVenueLogo />
         <nav aria-label="Main navigation">
           <a href={onHome ? "#how-it-works" : "/venue#how-it-works"} className="nav-anchor">
             How it works
@@ -57,12 +57,12 @@ export function SiteFooter() {
   const config = usePublicConfig();
   return (
     <footer className="site-footer page-width">
-      <DreemerLogo className="text-[1.25rem]" />
-      <Link href="/dreemer">All Glimpse products</Link>
+      <GlimpseVenueLogo className="text-[1.25rem]" />
+      <Link href="/find-my-gallery">Find my gallery</Link>
       <Link href="/pricing">Pricing</Link>
       <Link href="/privacy">Privacy &amp; AI previews</Link>
       {config.contactEmail ? <a href={`mailto:${config.contactEmail}`}>Email us</a> : null}
-      <span>© {new Date().getFullYear()} Dreemer Inc.</span>
+      <span>© {new Date().getFullYear()} Glimpse Venue</span>
     </footer>
   );
 }

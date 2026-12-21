@@ -5,7 +5,7 @@ import { COMPARE_IMAGES } from "@/lib/brandAssets";
  * imagery is labelled; no unverified competitor or fidelity guarantees.
  */
 
-const COLUMNS = ["You provide", "Dreemer creates", "You review"] as const;
+const COLUMNS = ["You provide", "Glimpse Venue creates", "You review"] as const;
 
 const ROWS: Array<{ label: string; cells: [string, string, string] }> = [
   {
@@ -85,7 +85,7 @@ export function CompareStrip() {
             <tr key={row.label}>
               <th scope="row">{row.label}</th>
               {row.cells.map((cell, i) => (
-                <td key={COLUMNS[i]} data-col={COLUMNS[i]} className={i === 2 ? "is-dreemer" : undefined}>
+                <td key={COLUMNS[i]} data-col={COLUMNS[i]} className={i === 2 ? "is-result" : undefined}>
                   {cell}
                 </td>
               ))}

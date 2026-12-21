@@ -21,5 +21,5 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
 <text x="660" y="602" font-size="12">Knotting Hill Place · Dusk lighting visualization</text></g></svg>`;
 const png = await sharp(Buffer.from(svg)).png().toBuffer();
 writeFileSync(path.join(assetDir, "og-image.svg"), svg);
-for (const dir of [assetDir, publicDir]) writeFileSync(path.join(dir, "og-image.png"), png);
+writeFileSync(path.join(assetDir, "og-image.png"), png);
 console.log("Wrote photo-led Dreemer social card.");

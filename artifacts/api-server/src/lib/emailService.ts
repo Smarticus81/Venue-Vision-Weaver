@@ -15,7 +15,10 @@ export function hashRecipient(email: string | null | undefined): string | null {
 }
 
 const resendApiKey = process.env.RESEND_API_KEY;
-const fromEmail = process.env.EMAIL_FROM ?? "Dreemer <onboarding@resend.dev>";
+// Preserve the verified mailbox and any custom sender, including a person's name.
+const fromEmail = (process.env.EMAIL_FROM ?? "onboarding@resend.dev")
+  .replace(/^\s*"?Dreemer"?\s*(?=<)/i, `${brand.name} `)
+  .replace(/^([^\s<>]+@[^\s<>]+)$/, `${brand.name} <$1>`);
 const usingSandboxSender = fromEmail.includes("onboarding@resend.dev");
 
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
@@ -75,7 +78,7 @@ function emailLayout(title: string, bodyHtml: string): string {
           <tr>
             <td style="padding:28px 32px 0;">
               <a href="${safeSite}" style="display:inline-block;text-decoration:none;">
-                <img src="${safeSite}/dreemer-lockup-email.png" width="140" alt="${escapeHtml(brand.name)}" style="display:block;border:0;outline:none;width:140px;height:auto;font-family:${font.email};font-size:16px;font-weight:600;line-height:21px;color:${semantic.text};" />
+                <img src="${safeSite}/brand/venue-lockup-ink.png" width="140" alt="${escapeHtml(brand.name)}" style="display:block;border:0;outline:none;width:140px;height:auto;font-family:${font.email};font-size:16px;font-weight:600;line-height:21px;color:${semantic.text};" />
               </a>
               <h1 style="margin:24px 0 0;font-family:${font.email};font-size:24px;font-weight:600;line-height:1.25;color:${semantic.text};">${safeTitle}</h1>
             </td>
@@ -395,7 +398,7 @@ export async function sendRecoveryEmail(
 
   return sendEmail(
     email,
-    "Your Dreemer gallery links",
+    `Your ${brand.name} gallery links`,
     emailLayout("Your galleries", body),
   );
 }

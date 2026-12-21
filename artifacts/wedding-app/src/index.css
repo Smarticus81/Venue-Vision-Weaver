@@ -1,5 +1,5 @@
 /*
- * Dreemer web app stylesheet.
+ * Glimpse Venue web app stylesheet.
  *
  * Every color, face, radius and easing comes from the shared brand module
  * (lib/brand → tokens.css, the --dm-* custom properties). This file maps
@@ -912,7 +912,7 @@
 .compare-table td {
   color: var(--dm-text-secondary);
 }
-.compare-table td.is-dreemer {
+.compare-table td.is-result {
   color: var(--dm-text);
   font-weight: 600;
 }
@@ -1403,7 +1403,7 @@
     text-transform: uppercase;
     color: var(--dm-text-muted);
   }
-  .compare-table td.is-dreemer::before {
+  .compare-table td.is-result::before {
     color: var(--dm-accent-text);
   }
   .faq-list summary {

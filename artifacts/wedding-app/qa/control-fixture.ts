@@ -77,8 +77,8 @@ const fallbackSample = {
     copy: {
       subjects: ["A preview of weddings at Willow House", "Willow House, after the tour"],
       greeting: "Hi Dana,",
-      body: "I came across Willow House while looking at wedding venues in Hudson, NY. The Timber Barn and the Stone Terrace look like places couples would want to picture their own day in.\n\nI work at Dreemer. After a couple tours with you, we make them a short, personal preview of their wedding in your actual spaces, so the conversation keeps going once they leave.\n\nWould you like a free preview made for Willow House?",
-      signOff: "Thanks,\nSam at Dreemer",
+      body: "I came across Willow House while looking at wedding venues in Hudson, NY. The Timber Barn and the Stone Terrace look like places couples would want to picture their own day in.\n\nI work at Glimpse Venue. After a couple tours with you, we make them a short, personal preview of their wedding in your actual spaces, so the conversation keeps going once they leave.\n\nWould you like a free preview made for Willow House?",
+      signOff: "Thanks,\nSam at Glimpse Venue",
       ctaLabel: "Ask for a free preview",
       notes: { source: "fallback", wordCount: 86, attempts: 0, violations: [] },
     },
@@ -490,7 +490,7 @@ function pendingActions(emailIds: number[]) {
     },
     {
       id: 611, agentKey: "activation", runId: 13, actionType: "send_venue_email", title: "Nudge Willow House to upload photos", reasoning: "Signed up 3 days ago with no photos.",
-      params: { venueSlug: "willow-house", subject: "Your first gallery is two photos away", message: "Hi Dana,\n\nAdd five photos of your spaces and your first couple gallery can go out today.\n\nSam at Dreemer" },
+      params: { venueSlug: "willow-house", subject: "Your first gallery is two photos away", message: "Hi Dana,\n\nAdd five photos of your spaces and your first couple gallery can go out today.\n\nSam at Glimpse Venue" },
       riskLevel: "medium", requiresApproval: true, status: "pending", decidedBy: null, decisionNote: null, decidedAt: null, executedAt: null, result: null, error: null, createdAt: daysAgo(1),
     },
   ];

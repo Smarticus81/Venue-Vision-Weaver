@@ -1,7 +1,7 @@
 /**
  * Generates every logo file from src/logo.ts:
  *   lib/brand/assets/logo/            canonical SVGs + PNG exports (all logo files in one folder)
- *   artifacts/wedding-app/public/     the deploy copies index.html / the manifest reference
+ *   artifacts/wedding-app/public/brand/  legacy email images (old messages still link here)
  *
  * Run: pnpm --filter @workspace/brand run build:logo
  */
@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { ico } from "./ico.js";
 import { iconSvg, lockupSvg, tileSvg as renderTile, wordmarkSvg, type LogoPart, type LogoVariant } from "../src/logo.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,30 +62,6 @@ async function png(svg: string, width: number, height?: number): Promise<Buffer>
     .toBuffer();
 }
 
-/** ICO container holding PNG-encoded images (supported since Windows Vista and by every browser). */
-function ico(images: Array<{ size: number; data: Buffer }>): Buffer {
-  const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(images.length, 4);
-  const entries: Buffer[] = [];
-  let offset = 6 + images.length * 16;
-  for (const image of images) {
-    const entry = Buffer.alloc(16);
-    entry.writeUInt8(image.size >= 256 ? 0 : image.size, 0);
-    entry.writeUInt8(image.size >= 256 ? 0 : image.size, 1);
-    entry.writeUInt8(0, 2);
-    entry.writeUInt8(0, 3);
-    entry.writeUInt16LE(1, 4);
-    entry.writeUInt16LE(32, 6);
-    entry.writeUInt32LE(image.data.length, 8);
-    entry.writeUInt32LE(offset, 12);
-    offset += image.data.length;
-    entries.push(entry);
-  }
-  return Buffer.concat([header, ...entries, ...images.map((i) => i.data)]);
-}
-
 const variants: LogoVariant[] = ["color", "ink", "reversed"];
 const pad = { color: 0, ink: 0, reversed: 0 } as const;
 
@@ -118,12 +95,11 @@ const favicon = ico([
 ]);
 const emailLockup = await png(lockupSvg("color", { padding: 10, imageHref: href("lockup", "ink") }), 560);
 
-for (const dir of [assetDir, publicDir]) {
-  write(dir, "icon-192.png", icon192);
-  write(dir, "icon-512.png", icon512);
-  write(dir, "icon-maskable-512.png", maskable512);
-  write(dir, "apple-touch-icon.png", apple180);
-  write(dir, "favicon.ico", favicon);
-  write(dir, "favicon.svg", tileSvg({ size: 64, simplified: true }));
-  write(dir, "dreemer-lockup-email.png", emailLockup);
-}
+// Keep corporate exports separate from the Glimpse Venue app icons.
+write(assetDir, "icon-192.png", icon192);
+write(assetDir, "icon-512.png", icon512);
+write(assetDir, "icon-maskable-512.png", maskable512);
+write(assetDir, "apple-touch-icon.png", apple180);
+write(assetDir, "favicon.ico", favicon);
+write(assetDir, "favicon.svg", tileSvg({ size: 64, simplified: true }));
+write(assetDir, "dreemer-lockup-email.png", emailLockup);

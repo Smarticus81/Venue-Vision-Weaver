@@ -13,7 +13,7 @@ import {
   type ControlRun,
 } from "@workspace/api-client-react";
 import { Loader2, ChevronDown, ChevronUp } from "lucide-react";
-import { DreemerLogo } from "@/components/brand/DreemerLogo";
+import { GlimpseVenueLogo } from "@/components/brand/GlimpseVenueLogo";
 import { ClerkSetupNotice } from "@/components/auth/OrgGate";
 import { clerkConfigured } from "@/lib/clerk";
 import { cn } from "@/lib/utils";
@@ -252,7 +252,7 @@ function ControlConsole() {
       <header className="relative top-0 z-40 border-b border-border sm:sticky bg-background/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <DreemerLogo href="/" className="text-[1.1rem] sm:text-[1.2rem]" />
+            <GlimpseVenueLogo href="/" className="text-[1.1rem] sm:text-[1.2rem]" />
             <span aria-hidden className="h-4 w-px bg-border" />
             <span className="mono-label truncate text-muted-foreground">Control plane</span>
           </div>

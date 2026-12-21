@@ -1,5 +1,5 @@
 /**
- * Dreemer brand tokens — the single source of truth for color, type, shape,
+ * Glimpse Venue brand tokens — the single source of truth for color, type, shape,
  * and motion across the web app, the API server's emails and rendered
  * assets, and any future surface.
  *
@@ -12,8 +12,8 @@
  */
 
 export const brand = {
-  name: "Dreemer",
-  wordmark: "DREEMER",
+  name: "Glimpse Venue",
+  wordmark: "GLIMPSE VENUE",
   domain: "dreemer.co",
   url: "https://www.dreemer.co",
   tagline: "Turn tours into bookings.",

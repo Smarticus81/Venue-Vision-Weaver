@@ -1,12 +1,12 @@
 import type { ReactNode, Ref } from "react";
 import { Link } from "wouter";
-import { DreemerLogo } from "@/components/brand/DreemerLogo";
+import { GlimpseVenueLogo } from "@/components/brand/GlimpseVenueLogo";
 import { venueMediaUrl } from "@/lib/shareSession";
 
 /*
  * Couple-facing chrome for /preview/:slug and /v/:shareToken. These pages are
  * the venue's sales asset, so the venue owns the header: its name and one of
- * its own photos. Dreemer appears once, quietly, as an unlinked "Powered by"
+ * its own photos. Glimpse Venue appears once, quietly, as an unlinked "Powered by"
  * wordmark in the footer. No sign-in, no signup, no owner navigation.
  */
 
@@ -81,7 +81,7 @@ export function CoupleChrome({
           </nav>
           <p className="cc-powered">
             <span>Powered by</span>
-            <DreemerLogo href={null} variant="wordmark" tone="mono" className="cc-powered__logo" />
+            <GlimpseVenueLogo href={null} variant="wordmark" tone="mono" className="cc-powered__logo" />
           </p>
         </div>
       </footer>

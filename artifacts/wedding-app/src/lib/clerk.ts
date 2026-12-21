@@ -1,5 +1,5 @@
 import type { Appearance } from "@clerk/types";
-import { font, semantic } from "@workspace/brand";
+import { brand, font, semantic } from "@workspace/brand";
 
 // The server injects the key into index.html at request time (see the
 // api-server's serveIndexHtml), so a bundle built without
@@ -74,8 +74,30 @@ export const CLERK_PUBLISHABLE_KEY = clerkStatus === "ready" ? rawKey : null;
 
 export const clerkConfigured = clerkStatus === "ready";
 
+// Scope product naming to this client. Clerk's account-level display name is shared.
+export const venueAuthCopy = {
+  signIn: {
+    start: {
+      title: `Sign in to ${brand.name}`,
+      titleCombined: `Continue to ${brand.name}`,
+      subtitle: "Use your venue account.",
+      subtitleCombined: "Sign in or create your venue account.",
+    },
+  },
+  signUp: {
+    start: {
+      title: `Join ${brand.name}`,
+      titleCombined: `Continue to ${brand.name}`,
+      subtitle: "Use your work email.",
+      subtitleCombined: "Create your venue account or sign in.",
+    },
+  },
+};
+
 /** Hosted Clerk components themed from the shared brand tokens. */
 export const brandAppearance: Appearance = {
+  // The enclosing page already has the venue logo.
+  layout: { logoPlacement: "none" },
   variables: {
     colorBackground: semantic.surface,
     colorInputBackground: semantic.surfaceRaised,

@@ -1,8 +1,8 @@
-# Glimpse Venue by Dreemer Inc.
+# Glimpse Venue
 
-The venue product is available at `/` and `/venue`. The staged company page
-at `/dreemer` links to Glimpse Bridal and Glimpse Venue. Existing venue links
-and gallery tokens keep their original paths.
+This repository and its deployment serve only Glimpse Venue. Both `/` and
+`/venue` open the venue product. The former `/dreemer` directory redirects to
+`/`. Existing venue links and gallery tokens keep their original paths.
 
 Glimpse Venue helps wedding venues turn tours into bookings. A venue signs up, loads
 photos of its real spaces, and gets a QR code and link. A couple who tours the

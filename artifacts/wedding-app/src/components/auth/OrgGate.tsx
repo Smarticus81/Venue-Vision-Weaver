@@ -30,7 +30,7 @@ export function ClerkSetupNotice() {
         </a>
       ) : (
         <p role="status" className="text-muted-foreground">
-          If this keeps happening, reply to any Dreemer email and we will sort it out.
+          If this keeps happening, reply to any Glimpse Venue email and we will sort it out.
         </p>
       )}
     </FormLayout>

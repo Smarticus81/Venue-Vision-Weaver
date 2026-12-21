@@ -9,6 +9,7 @@ import {
   clerkExpectedDomain,
   clerkStatus,
   brandAppearance,
+  venueAuthCopy,
 } from "./lib/clerk";
 
 function browserStore(kind: "localStorage" | "sessionStorage"): Storage | null {
@@ -29,6 +30,7 @@ if (CLERK_PUBLISHABLE_KEY) {
       <ClerkProvider
         publishableKey={CLERK_PUBLISHABLE_KEY}
         appearance={brandAppearance}
+        localization={venueAuthCopy}
         afterSignOutUrl="/"
       >
         <App />

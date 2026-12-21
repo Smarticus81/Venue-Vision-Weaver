@@ -2,8 +2,8 @@ import { Link } from "wouter";
 import { VENUE_ARCH } from "@workspace/brand";
 import { cn } from "@/lib/utils";
 
-/** Two connected archways, one for each partner. The corporate mark stays with Dreemer. */
-export function DreemerLogo({
+/** Two connected archways, one for each partner. */
+export function GlimpseVenueLogo({
   variant = "lockup",
   className,
   href = "/venue",
@@ -30,7 +30,7 @@ export function DreemerLogo({
       )}
       {variant !== "mark" ? (
         <span>
-          Glimpse<small>Venue</small>
+          Glimpse{" "}<small>Venue</small>
         </span>
       ) : (
         <span className="sr-only">Glimpse Venue</span>

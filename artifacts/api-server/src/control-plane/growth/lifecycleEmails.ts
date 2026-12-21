@@ -80,7 +80,7 @@ export function renderLifecycleEmail(template: LifecycleTemplate, ctx: Lifecycle
     case "trial_day_10":
       if (g > 0) {
         return {
-          subject: `Your Dreemer trial ends ${date}`,
+          subject: `Your Glimpse Venue trial ends ${date}`,
           paragraphs: [
             `Hi there — your trial at ${venue} ends on ${date}. You have ${plural(n, "gallery", "galleries")} left.`,
             "Your galleries and share links stay live after that; new galleries start again when you pick a plan or a pack.",

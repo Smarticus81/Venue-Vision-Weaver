@@ -327,6 +327,9 @@ app.get("/v/:shareToken", async (req, res): Promise<void> => {
   }
 });
 
+// Bookmarks for the former company directory now stay in Glimpse Venue.
+app.get("/dreemer", (_req, res) => res.redirect(302, "/"));
+
 // index: false so `/` falls through to the handler below and gets the
 // runtime-injected HTML instead of the raw file. Hashed assets are immutable
 // by construction; everything else (favicon, opengraph image) gets a short

@@ -56,7 +56,7 @@ export function ProofRow({ config }: { config: PublicConfig }) {
             </p>
             <h3>Growth free for 90 days.</h3>
             <p>
-              For {founding.slotsTotal} venues who run Dreemer on real tours this season and share their
+              For {founding.slotsTotal} venues who use Glimpse Venue on real tours this season and share their
               tour-to-booking numbers before and after, plus one quote we may print with your name. You keep the
               galleries either way.
             </p>

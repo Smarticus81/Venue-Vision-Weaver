@@ -98,7 +98,7 @@ export function CoupleLinkCard({ url, venueReady }: { url: string; venueReady: b
           {png && (
             <a
               href={png}
-              download="dreemer-couple-qr.png"
+              download="glimpse-venue-couple-qr.png"
               className="inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Download className="h-4 w-4" /> QR as PNG

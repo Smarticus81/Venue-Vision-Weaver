@@ -26,7 +26,7 @@ try {
     submitted = route.request().postDataJSON();
     return route.fulfill({ json: { shareToken: "demo", id: 123 }, status: 201 });
   });
-  for (const width of [1440, 768, 375]) {
+  for (const width of [1440, 768, 375, 360]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(base + "/venue");
     await testId("venue-hero-register").waitFor();
@@ -45,11 +45,12 @@ try {
     await page.getByRole("button", { name: "All steps" }).click();
     await page.getByRole("button", { name: "Next step" }).click();
     await page.goto(base + "/dreemer");
-    assert.equal(
-      await page.getByRole("link", { name: /Bridal shops/i }).getAttribute("href"),
-      "https://www.glimpsebridal.com/",
-    );
-    await page.getByRole("link", { name: /Wedding venues/i }).click();
+    await page.waitForURL(base + "/");
+    await page.getByRole("link", { name: "Glimpse Venue home" }).first().waitFor();
+    assert.match(await page.title(), /^Glimpse Venue/);
+    assert.doesNotMatch(await page.locator("body").innerText(), /Dreemer|Glimpse Bridal/i);
+    assert.equal(await page.locator('a[href*="glimpsebridal"],a[href="/dreemer"]').count(), 0);
+    assert.equal(await page.getByRole("link", { name: "Find my gallery" }).getAttribute("href"), "/find-my-gallery");
     await testId("venue-hero-register").waitFor();
     assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   }
@@ -107,7 +108,7 @@ try {
   assert.ok(!(await testId("tour-consent-input").isChecked()));
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log("Venue onboarding, comparison, product navigation couple flow and tour capture passed.");
+  console.log("Venue onboarding, comparison, venue-only navigation, couple flow and tour capture passed.");
 } finally {
   await browser.close();
 }

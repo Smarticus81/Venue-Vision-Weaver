@@ -256,7 +256,7 @@ export const growthActions: Record<string, ActionDefinition> = {
       const [digest] = await db.select().from(controlDigestsTable).where(eq(controlDigestsTable.id, digestId)).limit(1);
       if (!digest) throw new Error(`Digest ${digestId} not found.`);
       const weekLabel = digest.weekStart.toISOString().slice(0, 10);
-      const outcome = await sendToOperators(`Dreemer growth digest — week of ${weekLabel}`, digest.html, digest.text, "digest");
+      const outcome = await sendToOperators(`Glimpse Venue growth digest — week of ${weekLabel}`, digest.html, digest.text, "digest");
       await db
         .update(controlDigestsTable)
         .set({ sentTo: outcome.to, sentAt: new Date() })

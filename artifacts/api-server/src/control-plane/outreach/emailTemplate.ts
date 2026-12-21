@@ -2,7 +2,7 @@ import { BRAND, BRAND_COLORS, BRAND_EMAIL, BRAND_TYPE } from "@workspace/brand";
 
 /**
  * The outreach email: a personal note with the venue's own photos as the
- * centerpiece and a quiet Dreemer signature. Table-based, 600px, fluid on
+ * centerpiece and a quiet Glimpse Venue signature. Table-based, 600px, fluid on
  * mobile, light and dark mode (prefers-color-scheme plus Outlook's
  * [data-ogsc]), MSO conditionals for Outlook desktop, a plain-text twin, and
  * every user-provided string escaped. No template engine or runtime
@@ -17,7 +17,7 @@ export interface TemplateImage {
   height: number;
   /** Hostname the photo was taken from, shown as a small credit. */
   sourceHost: string | null;
-  /** True for operator-generated Dreemer samples; they are labeled as such. */
+  /** True for operator-generated Glimpse Venue samples; they are labeled as such. */
   isSample?: boolean;
 }
 
@@ -26,7 +26,7 @@ export interface TemplateInput {
   greeting: string;
   /** Plain-text paragraphs (already split on blank lines). */
   paragraphs: string[];
-  /** Sign-off lines, e.g. ["Thanks,", "Sam at Dreemer"]. */
+  /** Sign-off lines, e.g. ["Thanks,", "Sam at Glimpse Venue"]. */
   signOffLines: string[];
   ctaLabel: string;
   ctaUrl: string;
@@ -164,8 +164,8 @@ export function renderOutreachEmail(input: TemplateInput): RenderedEmail {
       ? `${paragraphs[0]}${secondary}${paragraphs.slice(1).join("")}`
       : `${paragraphs.join("")}${secondary}`;
 
-  const logoLight = `<img src="https://www.${BRAND.domain}/brand/dreemer-lockup-ink.png" alt="Dreemer" width="150" height="33" style="display:block;border:0;"/>`;
-  const logoDark = `<img src="https://www.${BRAND.domain}/brand/dreemer-lockup-reversed.png" alt="Dreemer" width="150" height="33" style="display:block;border:0;"/>`;
+  const logoLight = `<img src="https://www.${BRAND.domain}/brand/venue-lockup-ink.png" alt="${BRAND.name}" width="144" height="54" style="display:block;border:0;"/>`;
+  const logoDark = `<img src="https://www.${BRAND.domain}/brand/venue-lockup-reversed.png" alt="${BRAND.name}" width="144" height="54" style="display:block;border:0;"/>`;
 
   const html = `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">

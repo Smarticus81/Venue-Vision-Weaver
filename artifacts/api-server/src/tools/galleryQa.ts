@@ -470,7 +470,7 @@ async function writeHtmlReview(params: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Dreemer gallery QA review</title>
+  <title>Glimpse Venue gallery QA review</title>
   <style>
     :root { color-scheme: light; font-family: ${font.body}; background: ${semantic.canvas}; color: ${semantic.text}; }
     body { margin: 0; padding: 32px; }
@@ -510,7 +510,7 @@ async function writeHtmlReview(params: {
 <main>
   <section class="hero">
     <div>
-      <p class="eyebrow">Dreemer gallery QA</p>
+      <p class="eyebrow">Glimpse Venue gallery QA</p>
       <h1>Live likeness and venue review</h1>
       <p>Use this page after a real generation run to judge whether the couple is instantly recognizable and naturally blended into the uploaded venue photographs.</p>
     </div>

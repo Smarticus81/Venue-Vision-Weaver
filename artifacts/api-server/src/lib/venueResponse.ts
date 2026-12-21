@@ -108,7 +108,7 @@ export function bookingCtaFor(
   const bodyLines = [
     `Hi ${venue.name},`,
     "",
-    `We just saw our Dreemer gallery and would like to check availability${month ? ` for ${month}` : ""}.`,
+    `We just saw our Glimpse Venue gallery and would like to check availability${month ? ` for ${month}` : ""}.`,
   ];
   if (options.coupleName?.trim()) bodyLines.push("", options.coupleName.trim());
   const params = new URLSearchParams({ subject: subjectParts.join(" "), body: bodyLines.join("\n") });

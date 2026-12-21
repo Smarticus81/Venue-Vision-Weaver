@@ -138,7 +138,7 @@ export function creditReasonLabel(reason: string): string {
       return "Gallery retried";
     case "admin_adjust":
     case "prod_topup":
-      return "Adjustment by Dreemer";
+      return "Adjustment by Glimpse Venue";
     default:
       return reason.replace(/_/g, " ");
   }

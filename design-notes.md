@@ -1111,3 +1111,11 @@ Photo one appears uncropped beside the optional height selector. The setting
 belongs to that photo and clears when the photo is removed or replaced.
 Tour-day capture and the venue dashboard share the same component and input
 convention. A short note explains the photo fallback before submission.
+
+## Glimpse Venue · standalone identity
+
+The linked arches and two-line wordmark lead venue navigation and the email
+header. The venue name leads on couple pages, with a small Glimpse Venue
+credit below. The footer opens gallery recovery, pricing and privacy. The
+former company directory redirects to the venue homepage. Corporate
+attribution stays in the privacy notice. Venue QR links remain unchanged.

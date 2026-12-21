@@ -11,7 +11,7 @@ import {
   useListVenueMedia,
 } from "@workspace/api-client-react";
 import { ClerkSetupNotice, OrgGate, Pending } from "@/components/auth/OrgGate";
-import { DreemerLogo } from "@/components/brand/DreemerLogo";
+import { GlimpseVenueLogo } from "@/components/brand/GlimpseVenueLogo";
 import { Button } from "@/components/ui/button";
 import { clerkConfigured } from "@/lib/clerk";
 import { useIsOperator } from "@/lib/operatorAccess";
@@ -211,7 +211,7 @@ function DashboardShell() {
   return (
     <div className="dash">
       <aside className="dash-nav" aria-label="Dashboard">
-        <DreemerLogo />
+        <GlimpseVenueLogo />
         <nav className="dash-nav-links" aria-label="Sections">
           {DASHBOARD_TABS.map((item) => (
             <button

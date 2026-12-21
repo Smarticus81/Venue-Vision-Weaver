@@ -46,7 +46,6 @@ function lazyRoute<T extends ComponentType>(loader: () => Promise<{ default: T }
 // framer-motion is only used by the lazy product pages, so its MotionConfig
 // (reducedMotion="user") loads with them instead of sitting in the main chunk
 // ahead of the landing page's first paint. The landing page uses no JS motion.
-const DreemerPage = lazyRoute(() => import("@/pages/DreemerPage"));
 const MotionShell = lazyRoute(() =>
   import("framer-motion").then((m) => ({
     default: function Shell({ children }: { children: ReactNode }) {
@@ -88,7 +87,7 @@ function LazyRoutes() {
     <Suspense fallback={<RouteLoading />}>
       <MotionShell>
       <Switch>
-        <Route path="/dreemer">{() => <DreemerPage />}</Route>
+        <Route path="/dreemer">{() => <Redirect to="/" replace />}</Route>
         <Route path="/pricing">{() => <PricingPage />}</Route>
         <Route path="/privacy">{() => <PrivacyPage />}</Route>
         {/* Retired consumer-era couple entry; couples arrive via venue QR codes and links */}

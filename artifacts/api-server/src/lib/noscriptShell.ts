@@ -57,7 +57,7 @@ function isGalleryPath(path: string): boolean {
 
 const NOSCRIPT_STYLE = `
 .dm-noscript{box-sizing:border-box;max-width:40rem;margin:0 auto;padding:48px 20px 64px;background:${semantic.canvas};color:${semantic.text};font-family:${font.body};line-height:1.5}
-.dm-noscript img{display:block;height:36px;width:auto;margin-bottom:28px}
+.dm-noscript img{display:block;height:54px;width:auto;margin-bottom:28px}
 .dm-noscript h1{font-family:${font.display};font-size:2rem;line-height:1.1;letter-spacing:-0.01em;margin:0 0 16px;color:${semantic.text}}
 .dm-noscript p{margin:0 0 16px;font-size:1.0625rem;color:${semantic.textSecondary}}
 .dm-noscript ul{list-style:none;margin:0 0 24px;padding:16px 20px;border:1px solid ${semantic.border};border-radius:12px;background:${semantic.surface}}
@@ -75,11 +75,9 @@ const NOSCRIPT_STYLE = `
  */
 export function renderNoscriptShell(config: PublicConfig, path: string): string {
   const parts: string[] = [`<noscript><style>${NOSCRIPT_STYLE}</style><div class="dm-noscript">`];
-  parts.push(`<img src="/dreemer-lockup-email.png" alt="Dreemer" width="160" height="36" />`);
+  parts.push(`<img src="/brand/venue-lockup-ink.png" alt="Glimpse Venue" width="144" height="54" />`);
 
-  if (path === "/dreemer") {
-    parts.push('<h1>Dreemer Inc.</h1><a href="https://www.glimpsebridal.com/">Glimpse Bridal</a> · <a href="/venue">Glimpse Venue</a>');
-  } else if (isGalleryPath(path)) {
+  if (isGalleryPath(path)) {
     parts.push(
       `<p>This gallery needs JavaScript to show its images and reel. Open the link in a current browser, or ask the venue to email you the images.</p>`,
     );

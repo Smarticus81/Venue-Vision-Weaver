@@ -6,7 +6,23 @@ import { fileURLToPath } from "node:url";
 import { brandMarkSvg } from "./email.js";
 import { iconSvg, lockupSvg, logoAssetUrl, logoColors, LOCKUP_HEIGHT, LOCKUP_WIDTH } from "./logo.js";
 import { contrastRatio } from "./contrast.js";
-import { semantic } from "./tokens.js";
+import { brand, semantic } from "./tokens.js";
+
+test("venue branding and light and dark email artwork match the public site", async () => {
+  assert.equal(brand.name, "Glimpse Venue");
+  assert.equal(brand.wordmark, "GLIMPSE VENUE");
+  const dir = new URL("../../../artifacts/wedding-app/public/", import.meta.url);
+  const manifest = JSON.parse(await readFile(new URL("site.webmanifest", dir), "utf8"));
+  assert.equal(manifest.name, brand.name);
+  assert.equal(manifest.short_name, brand.name);
+  for (const tone of ["ink", "reversed"]) {
+    const logo = sharp(fileURLToPath(new URL(`brand/venue-lockup-${tone}.png`, dir)));
+    const { width, height } = await logo.metadata();
+    assert.equal(width, 144 * 4);
+    assert.equal(height, 54 * 4);
+    assert.ok((await logo.stats()).channels[3]!.stdev > 40, "empty or opaque lockup");
+  }
+});
 
 test("logo renderers reference generated artwork, not replacement geometry", () => {
   assert.match(iconSvg(), /<image.*dreemer-mark-ink\.png/);

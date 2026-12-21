@@ -120,9 +120,7 @@ body {
   padding: 46px 0;
 }
 .gv-kicker,
-.gv-caption > span,
-.gv-hub p,
-.gv-hub header > span {
+.gv-caption > span {
   font: 600 11px/1.5 var(--dm-font-body);
   text-transform: uppercase;
   letter-spacing: 0.18em;
@@ -144,8 +142,6 @@ body {
 }
 .gv-copy h1,
 .gv-landing h2,
-.gv-hub h1,
-.gv-hub h2,
 .site-page .form-layout h1,
 .cc-page .cp-panel__head h1 {
   font: 400 clamp(48px, 5.2vw, 86px)/1 var(--gv-type);
@@ -232,8 +228,7 @@ body {
 }
 .gv-caption button:focus-visible,
 .gv-landing header a:focus-visible,
-.gv-sample:focus-visible,
-.gv-hub a:focus-visible {
+.gv-sample:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 4px;
 }
@@ -372,70 +367,6 @@ body {
 .cc-page .cp-welcome .cp-slot__frame {
   max-height: 180px;
 }
-.gv-hub {
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  background: var(--gv-paper);
-  padding-inline: 3%;
-}
-.gv-hub header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: 24px;
-}
-.gv-hub h1 {
-  font-size: 45px;
-}
-.gv-hub h1 small {
-  font-size: 23px;
-}
-.gv-hub > div {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.gv-hub a {
-  display: flex;
-  flex-direction: column;
-  justify-content: end;
-  isolation: isolate;
-  position: relative;
-  min-height: 400px;
-  padding: 8%;
-  color: var(--gv-chalk);
-  background: var(--gv-dusk);
-  overflow: hidden;
-}
-.gv-hub a:after,
-.gv-hub img {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 80% 40%;
-  transition: transform 0.65s;
-}
-.gv-hub a:hover img {
-  transform: scale(1.03);
-}
-.gv-hub a:after {
-  content: "";
-  background: linear-gradient(transparent 20%, #0a0a07eb);
-}
-.gv-hub h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 14px 0;
-}
-.gv-hub footer {
-  padding: 18px 0;
-  font-size: 13px;
-}
 @media (max-width: 950px) {
   .gv-stage img {
     object-position: 59% center;
@@ -557,8 +488,7 @@ body {
     min-height: 46px;
     font-size: 12px;
   }
-  .gv-journey ol,
-  .gv-hub > div {
+  .gv-journey ol {
     grid-template-columns: 1fr;
     gap: 10px;
   }
@@ -577,20 +507,6 @@ body {
   .gv-next {
     flex-direction: column;
     align-items: start;
-  }
-  .gv-hub header > span {
-    max-width: 125px;
-    font-size: 10px;
-    text-align: right;
-  }
-  .gv-hub a {
-    min-height: 330px;
-  }
-  .gv-hub h2 {
-    font-size: 44px;
-  }
-  .gv-hub header {
-    padding-block: 14px;
   }
   .cc-page .cp-welcome__media {
     max-height: 124px;

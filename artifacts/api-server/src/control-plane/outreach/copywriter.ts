@@ -9,7 +9,7 @@ import { outreachSenderFirstName } from "./config.js";
 
 /**
  * Personal copy for one venue owner. Grok writes like a real person at
- * Dreemer; a strict validator keeps it short, plain, grounded in VERIFIED
+ * Glimpse Venue; a strict validator keeps it short, plain, grounded in VERIFIED
  * facts (each with the page it was found on), and free of hype or invented
  * numbers. Every draft must cite at least two verified facts of different
  * kinds and may not name a space the site does not have. When Grok is not
@@ -203,7 +203,9 @@ export function validateCopy(draft: CopyDraft, input: CopyInput): string[] {
     violations.push(`uses a space name that is not in the verified facts: "${space}"`);
   }
 
-  if (!/dreemer/i.test(draft.body)) violations.push("body never says who is writing (Dreemer)");
+  if (!draft.body.toLowerCase().includes(BRAND.name.toLowerCase())) {
+    violations.push(`body never says who is writing (${BRAND.name})`);
+  }
   if (/\bdear\b/i.test(draft.greeting)) violations.push("greeting is too formal (no 'Dear')");
   if (/\{\{|\[\s*(name|venue|insert)/i.test(`${draft.body} ${draft.greeting}`)) violations.push("contains unfilled placeholders");
   if (/\n\s*-\s|\n\s*\*\s|\n\s*\d+\.\s/.test(draft.body)) violations.push("body uses bullet points");
