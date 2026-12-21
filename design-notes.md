@@ -1,5 +1,104 @@
 # Design notes
 
+## 2026-11-22 — Product-first language
+
+User direction: no AI-led branding or labels. Marketing now says "Sales tools for venues" and "Personalized previews. Private galleries. Better follow-up." Updated public metadata, social artwork, gallery/tour-card sharing copy, shared navigation, consent wording and the outreach copy brief. Plain-language generated-preview disclosures remain; no consent check, guard or functionality was removed. Provider names in internal provenance are not marketing copy.
+
+## 2026-11-22 — Photo-led venue sales, replacing the rejected lens design
+
+This page exists to get venue teams to start a trial because they can show couples personalized previews and follow up using gallery activity.
+
+Direction: the venue, in focus. Real Knotting Hill Place architecture fills the frame; neutral black/white and upright Manrope replace glacial colors and Syne. The actual OpenAI-generated photo-frame/D/check logo replaces all hand-built geometry. The user approved official photo and derived-video usage. Sources and exact image prompts are in `docs/venue-cinema-assets.md`.
+
+Layout: full-bleed venue opening → large interactive original/AI comparison → asymmetrical sales-workspace demo → full-bleed lawn → selectable pricing, questions and final trial action. Signature interaction is the direct photo comparison. Killed the WebGL lens, orbital signals, sticky multi-chapter story and abstract possibility copy. No fake revenue metrics or customer endorsements.
+
+Google video access is pending after HTTP 402. A real generated film must pass visual/codec/browser checks before enabling the hero player; the old motion-design slideshow is not reused or relabelled. Current product reels remain branded still-image reels, described accurately.
+
+Auth, customer data, billing rules and all outreach send safeguards are unchanged. Logo changes in the email template do not send messages. Responsive and regression results are recorded after verification below.
+
+## 2026-11-21 — Safer venue photo categorization
+
+The venue-photo page exists to help an operator supply accurate coverage of
+the real venue, because scene generation depends on those references. Category
+changes now update the same photo rather than deleting and re-uploading it.
+The API preserves its object key, ordering, dimensions and perceptual hash.
+
+The mobile browser pass exposed two usability problems: the wordmark overlapped
+the section picker, and overlaid category controls abbreviated labels to one or
+two letters. The logo now scales within its grid column. Photo actions sit below
+the image, with a full-width category selector and 44px touch targets. No extra
+animation or decorative element was added.
+
+Checked success and simulated failure through the isolated UI fixture. All six
+photos survive, successful edits move the original to its new category, and a
+failed write retains its original category. No horizontal overflow at 375,
+768 or 1440px. Local mobile evidence: qa-output/venue-photo-retag-mobile.jpg.
+This does not verify live Clerk sessions or production data mutations.
+
+## 2026-11-21 — Blue-hour album and honest economics
+
+Direction: midnight ink, silver paper and a restrained lavender accent. The
+architectural D and lighter custom wordmark now share this palette across
+React, email, raster exports, app icons and the social card. Legacy token names
+remain compatibility aliases so product surfaces change together.
+
+Layout: copy and primary action precede an arched portrait on mobile/tablet;
+desktop uses an asymmetric two-column album cover. A source-photo card sits
+below the portrait, not over the couple. The first tablet check caught an
+overlap; moving the card into document flow and stacking below 900px fixed it.
+
+Signature: an explicit, keyboard-operable contact sheet, not an automatic
+carousel. Scene changes use only a 260ms opacity transition, disabled with
+reduced motion. Removed the duplicate gallery in the proof section and
+unverified competitor comparisons. Examples remain illustrative, not a claim
+that this build produced a consistent real-couple benchmark.
+
+The calculator now exposes uplift as an editable assumption (including zero),
+caps bookings at tours, includes extra credit packs, and compares subscription
+costs. Revenue is calculated before rounding booking counts and explicitly
+does not mean profit. Negative/scientific numeric input is parsed correctly;
+the explanation uses the same clamped values as the calculation.
+
+Brand exports preserve lockup proportions; the email image no longer forces
+a distorted height. The social card builds locally without browser/font
+downloads. A visual inspection caught an unsupported embedded WebP: converting
+the embedded source to PNG fixed it, with a photo-region variance regression
+test to prevent a blank portrait returning. Obsolete OG HTML was replaced by
+generated SVG; prior artwork remains historical only.
+
+Evidence: full tests, security smoke, typecheck, build and API codegen drift
+pass. Browser screenshots at 375, 768 and 1440px; 375px has no horizontal
+overflow. Zero-uplift and capped 99% booking scenarios work interactively.
+Screenshots (local, ignored): qa-output/blue-hour-landing-mobile.jpg and
+qa-output/blue-hour-landing-desktop.jpg. Production mobile performance metrics,
+physical-device checks and real gallery benchmarks remain outstanding.
+
+## 2026-11-21 — Overhaul: architectural aperture
+
+The acquisition page exists to get a venue operator to create and evaluate a
+first gallery, because seeing recognizable couples in the real venue makes
+the product's value concrete. Output examples, setup and cost must support
+that decision with evidence.
+
+New identity direction: a precise D enclosing an open arched doorway, paired
+with a lighter, more generously spaced custom lowercase wordmark. The mark
+connects the venue's architecture with a view into the couple's future.
+Small favicons use the outer D alone. Shared geometry drives React, SVG,
+email and application icons. The previous half-heart and decorative spark
+are retired from the active geometry. Palette and full website composition
+remain under development; the complete acceptance plan is in
+`docs/overhaul-execution.md`.
+
+Mobile gallery refinement: the reel keeps its 16:9 footprint before metadata
+arrives and uses native inline controls. A quiet 44px-minimum Play/Retry action
+sits below the image, never on top of the timeline. Autoplay is optional:
+reduced-motion and data-saving users start with a poster, rejected playback
+leaves a tap-to-play path, and failures retain the stills and direct video link.
+Hidden tabs pause rather than consume playback resources. Verified locally at
+360/375, 768 and 1440px with a synthetic H.264 fixture; real-device checks remain.
+Browser behavior reference: https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play
+and https://webkit.org/blog/6784/new-video-policies-for-ios/.
+
 Working log of deliberate design decisions, effects killed, and directions tried.
 Future passes: read this first, build on it, and append — don't repeat.
 
@@ -866,6 +965,117 @@ final ask. CTAs escalate: "Start free" (header) → "Start with 5 free galleries
   same treatment needed there.
 - Consider a scroll-scrubbed gallery-develop moment using real generated assets
   (Higgsfield) once budget for bespoke hero media is approved.
+# November 22, 2026 — Venue sales platform: visual reset
+
+The user rejected the prior album direction as insufficiently different. This
+revision replaces it; previous entries above are historical, not the brief.
+
+Conversion spine: get venue owners and sales teams to create a workspace because
+personalized visual follow-up gives prospects a reason to re-engage and gives the
+team observable engagement signals. No quantified booking uplift is claimed.
+
+Direction: product-led venue sales software. Graphite #152020, white #FFFFFF,
+equipment-grey #EDF0ED, signal orange #FF793D, text-safe orange #9B340D.
+Barlow Condensed 600/700 headings, IBM Plex Sans variable body. Upright only.
+New solid uppercase vector wordmark and forward-frame symbol replace all old
+letterforms and the architectural-arch mark. Small rectangular controls replace
+pill shapes. Shared tokens propagate into forms, dashboard, email and video.
+
+Layout: large left-aligned business claim beside the mechanism/CTA, a full-width
+product video, the sales argument, three workflow steps, an interactive product
+illustration, revenue assumptions, pricing and final business CTA. No arched
+photo hero, bridal editorial typography, italic emphasis or floating badges.
+
+Signature: product walkthrough plus a user-controlled three-view illustration.
+The 15-second silent H.264 video is built from CUA-captured illustrative interface
+screens, with a poster, captions, native mobile controls and direct-file fallback.
+The user requested Seedance: the connected Higgsfield account reports 0 credits
+and no active unlimited entitlement. No Seedance job or trial was submitted.
+The interface video is explicitly NOT Seedance footage. Existing labelled AI
+output examples illustrate the product; they are not new customer results.
+
+The dashboard now leads with sent/viewed/date-click/booked activity. Plan and
+credits remain in an account strip rather than displacing sales outcomes.
+
+Validation must include 375/768/1440px layouts, actual playback and interaction,
+brand contrast/export tests, full tests, security smoke, typecheck and build.
+Do not describe synthetic screenshots or example counts as live customer proof.
+
+Validation: full unit suite, security smoke, typecheck/build and the real synthetic
+motion-reel encode/decode passed locally. The 15-second walkthrough fully decodes
+with ffmpeg; its screenshot sources are checked for blank captures. Browser
+checks covered 375, 768 and 1440px, inline playback, product-view switching and
+mobile dashboard-to-billing navigation. These fixture checks do not claim a live
+payment, real-customer generation, physical iPhone test or measured mobile Core
+Web Vitals. Seedance remains unavailable due to the account's zero balance.
+
+# November 22, 2026 — Possibility lens (supersedes the workspace reset)
+
+The user rejected the graphite/orange workspace treatment as another boxy
+template and supplied https://motionsites.ai/ as the creative reference.
+The prior direction above is historical and is not the current design.
+
+Conversion spine: this page exists to get venue owners and sales teams to
+create a workspace because personalized visual follow-up gives tour prospects
+a reason to return and gives the venue team useful engagement signals.
+
+Direction: glacial light through a possibility lens. Canvas #EFF5F5, blue ink
+#092C39, prism action #2A4FDC, text accent #1639B6, refracted light #CBEAF0.
+Syne/Manrope replace Barlow/Plex. A split circular mark and wide custom vector
+wordmark replace the chevron identity. No italic alternation or pill boxes.
+
+Grid: oversized left-aligned type meets a free-standing circular image;
+white-space manifesto → dark three-chapter mechanism → tilted output image →
+open control lines → selectable single-plan detail → FAQ → oversized ask.
+No feature-card grid or pricing-card row. The primary action is readable before
+animation or scrolling; on phones it precedes the image.
+
+Signature: a refractive lens that reveals the personalized possibility. A small
+dynamic WebGL module provides chromatic edge refraction and a radial reveal.
+It renders on demand, caps pixel density, disposes resources and pauses when
+off-screen or hidden. Reduced-motion/coarse-pointer users never initialize it;
+ordinary images remain beneath it in all modes. The story uses ordinary scroll
+on desktop and manual buttons without pinning on mobile/reduced motion.
+Killed: continuous idle rotation, heavy 3D libraries, automatic video playback,
+card grids and a second separate decorative animation system.
+
+Reference inspection: MotionSites Golden Portal, Orbit Sphere and Card Story
+informed spatial composition and depth, not copied assets, code or paid prompts.
+New AI venue/couple concepts and exact prompts: `docs/possibility-lens-assets.md`.
+The original 15-second H.264 motion-design film is 788,901 bytes. No Seedance
+generation was submitted: the connected account still reports zero credits.
+All demonstrations are labelled illustrative; no customer proof is fabricated.
+
+Local browser checks: 360/375/768/1440px layouts, pointer and keyboard reveal,
+chapter selection, comparison slider Home, engagement example selection,
+config-driven Growth pricing, inline film playback and Escape-to-pause.
+Fixed a transparent layout layer intercepting the reveal and tablet headline
+overlap found in those checks. No console errors in the tested fixture.
+Reduced-motion/coarse-pointer GPU bypass and unavailable-WebGL fallback have
+unit coverage; the OS preference itself has not been exercised on a device.
+
+Validation: typecheck, full unit suite, security smoke, build and real reel
+encode/decode pass. The new film fully decodes with ffmpeg. Captures are local
+fixtures, not real accounts or payments. Preview evidence: `qa-output/lens-*`.
+The built landing entry is 134.45KB gzip with no static chunk imports; the
+optional lens adds 2.07KB. The separate 60.33KB motion chunk is dynamically
+loaded by non-landing routes, not part of the critical entry. The JavaScript
+budget is met. Physical mid-tier mobile LCP/CLS/INP/60fps profiling is still required before
+calling this production-performance approved. This revision is for design review,
+not an authorization to replace the public site or enable outreach.
+# November 22, 2026 — architectural dusk rebuild (current)
+
+Supersedes the neutral photo-led/lens experiments below. User requested rich color, immersive scenes and substantially tighter spacing, with no technology branding. Reference studied: MotionSites Flower Valley's continuous full-scene composition, not its literal floral content.
+
+Layout: full-bleed dusk estate → compact three-step strip → large interactive venue/couple comparison on plum → event-lawn sales workspace → lilac pricing/FAQ → compact peach conversion band. Removed the duplicate gallery banner and 600px closing section. Hero lighting visualization generated with OpenAI from the licensed actual venue photo, original-photo toggle retained. No generated video file exists yet; the empty film source deliberately stays disabled.
+
+Signature: draggable/keyboard before-after gallery, with genuine scene/plan/activity controls. No parallax or particles added: they do not explain the product. Palette and normal-weight upright typography are specific to the dusk scene. Shared pricing/privacy/signup surfaces now match, and the legacy 76px all-caps public-page title override is removed.
+
+Review: full landing sections visually inspected at 1440×900 and 375×812; additional 768×1024 and 360×800 checks. Pricing, privacy, signup and sign-in inspected at desktop/mobile sizes using the isolated UI fixture. Tested scene selection, slider Home/End/arrow keys, sales events, all three prices, FAQ expansion and CTA routing. No real account creation, payments, or outreach. Physical iOS/Android and field performance have not been tested. Evidence is in ignored `qa-output/color-*`.
+
+Validation: full typecheck, unit suites, security smoke, build, and actual reel encode/decode passed. Landing entry 131.71KB gzip. Local hero WebP 344KB desktop / 97KB mobile. Reduced-motion CSS disables scene transitions; no constant animation loop. Google premium film remains blocked on enabled billing/access, as separately disclosed.
+
+
 
 ## Glimpse Venue · the terrace
 

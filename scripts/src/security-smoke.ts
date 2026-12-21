@@ -1469,6 +1469,11 @@ try {
   );
   assert.match(
     galleryQaSource,
+    /summarizeQaAttemptCounts\(report\.renderAttempts\)[\s\S]*renderAttempts: \[\][\s\S]*appendQaAttempt\(report\.renderAttempts, attempt\)[\s\S]*catch \(err\)[\s\S]*report\.summary = summarizeQa\(report\)/s,
+    "QA summary and failure reports retain the run-wide attempt log, including failed scenes",
+  );
+  assert.match(
+    galleryQaSource,
     /createHash\("sha256"\)\.update\(buffer\)\.digest\("hex"\)[\s\S]*couple: coupleRefs\.map[\s\S]*sha256: ref\.sha256[\s\S]*venue: venueRefs\.map[\s\S]*sha256: ref\.sha256/s,
     "gallery QA harness records SHA-256 fingerprints for agentic QA evidence",
   );
@@ -1718,6 +1723,11 @@ try {
   );
   assert.match(
     venuesRoute,
+    /createUpdateVenueMediaHandler[\s\S]*authorizeVenue: requireOrgVenue[\s\S]*await deps\.authorizeVenue\(req, res, params\.data\.slug\)[\s\S]*if \(!venue\) return;[\s\S]*deps\.updateCoverage\(venue\.id, params\.data\.mediaId, body\.data\.coverage\)[\s\S]*router\.patch\("\/venues\/:slug\/media\/:mediaId", createUpdateVenueMediaHandler\(\)\)/s,
+    "photo retag route binds the Clerk/organization/origin guard before its scoped update",
+  );
+  assert.match(
+    venuesRoute,
     /DELETE \/venues\/:slug\/media\/:mediaId \(owner session\)[\s\S]*select\(\)[\s\S]*eq\(venueMediaTable\.venueId, venue\.id\)[\s\S]*deleteObjectEntity\(media\.objectKey\)[\s\S]*delete\(venueMediaTable\)/s,
     "venue media deletion removes the backing storage object before deleting the database row",
   );
@@ -1794,6 +1804,10 @@ try {
     const grants: Array<{ amount: number; eventId: string }> = [];
     let failNextLookup = false;
     const store = {
+      async retrieveCharge() { throw new Error("unexpected risk lookup in billing smoke"); },
+      async retrieveInvoice() { throw new Error("unexpected risk lookup in billing smoke"); },
+      async listPaidInvoiceIds() { return []; },
+      async recordRiskReview() { throw new Error("unexpected risk write in billing smoke"); },
       async recordStripeEvent(event: { id: string }) {
         if (recorded.has(event.id)) return false;
         recorded.add(event.id);

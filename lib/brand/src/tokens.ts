@@ -3,68 +3,64 @@
  * and motion across the web app, the API server's emails and rendered
  * assets, and any future surface.
  *
- * Rules of the system (see BRAND.md):
- *  - Coral is the signature accent. It is used for the primary action, the
- *    focus ring, and small moments of emphasis — never for body text on
- *    ivory (it fails AA). Text that needs to read as coral uses `coral[700]`.
- *  - Ink is for text and icons.
- *  - Ivory is for surfaces. The brand ivory (`ivory[200]`) is the band color
- *    (hero backdrop, sidebar, email body); product pages sit on `ivory[100]`
- *    with cards one step lighter so dense screens stay legible.
- *  - Sea is the secondary color: links inside running text, informational
- *    states, charts. Calm and cool against the warm page.
- *  - success / warning / error carry meaning only. Each has a text value that
- *    passes 4.5:1 on ivory, a fill value, and a soft tint for backgrounds.
+ * Photo-led identity: neutral ink, white surfaces, clear upright typography.
+ * Legacy scale identifiers are compatibility aliases, not retained colors.
+ * Accent fills use white text; light cyan is reserved for dark surfaces.
+ * Status colors retain their semantic meaning and contrast requirements.
  *
  * `tokens.css` is generated from this file (`pnpm --filter @workspace/brand run build`).
  */
 
 export const brand = {
   name: "Dreemer",
-  wordmark: "dreemer",
+  wordmark: "DREEMER",
   domain: "dreemer.co",
   url: "https://www.dreemer.co",
   tagline: "Turn tours into bookings.",
   description:
-    "Dreemer shows a touring couple realistic images and a short reel of themselves getting married at your venue, so more tours turn into booked dates.",
+    "Personalized previews and private galleries for venue sales. Show couples themselves at your venue, then track views, shares and date enquiries.",
 } as const;
 
 /* ---------------------------------------------------------------- color */
 
-export const coral = {
-  50: "#FDF1ED",
-  100: "#FBDFD7",
-  200: "#F8C5B8",
-  300: "#F5A48F",
-  400: "#F28D77",
-  500: "#F07B64", // brand coral — the logo mark
-  600: "#D8634C",
-  700: "#A8412D", // coral as text on ivory (AA)
-  800: "#873525",
-  900: "#5B2318",
+export const prism = {
+  50: "#EDF3FF",
+  100: "#DCE9FF",
+  200: "#C0DAF9",
+  300: "#A7CDF7",
+  400: "#92C9F0",
+  500: "#2A4FDC",
+  600: "#2144BF",
+  700: "#1639B6",
+  800: "#15338D",
+  900: "#112659",
 } as const;
+// Legacy identifiers are API compatibility only; no legacy palette is retained.
+export const orange = prism;
+export const lavender = prism;
+export const coral = prism;
 
 export const ink = {
-  50: "#F1F3F3",
-  100: "#DDE2E3",
-  200: "#BCC4C6",
-  300: "#98A3A6",
-  400: "#75838A",
-  500: "#56656B", // muted text (AA on ivory)
-  600: "#425056",
-  700: "#2C3A41",
-  800: "#17262D",
-  900: "#061219", // brand ink — text, icons, dark surfaces
+  50: "#F2F2F4",
+  100: "#E4E4E8",
+  200: "#CFCFD6",
+  300: "#B7B8C0",
+  400: "#80828B",
+  500: "#5D6068",
+  600: "#454750",
+  700: "#34363D",
+  800: "#25262D",
+  900: "#101116",
 } as const;
 
 export const ivory = {
   0: "#FFFFFF",
-  50: "#FCFBF8", // cards, inputs, modals
-  100: "#F6F4EE", // the page canvas for dense product screens
-  200: "#E9E6DB", // brand ivory — bands, sidebars, hero backdrops, email body
-  300: "#DCD8CA", // hairlines
-  400: "#C9C4B2", // strong borders, dividers on cards
-  500: "#AFA996", // disabled text on ivory (decorative only)
+  50: "#FAFAFB",
+  100: "#F5F5F7",
+  200: "#EEEEF1",
+  300: "#D9DADE",
+  400: "#B0B2BA",
+  500: "#797C86",
 } as const;
 
 export const sea = {
@@ -101,7 +97,7 @@ export const error = {
   strong: "#7D1F1B",
 } as const;
 
-export const color = { coral, ink, ivory, sea, success, warning, error } as const;
+export const color = { prism, orange, lavender, coral, ink, ivory, sea, success, warning, error } as const;
 
 /**
  * Semantic roles. Everything in the UI should reach for one of these rather
@@ -120,17 +116,17 @@ export const semantic = {
   textMuted: ink[500],
   textPlaceholder: ink[500],
   textDisabled: ivory[500],
-  textOnAccent: ink[900],
+  textOnAccent: ivory[0],
   textOnInk: ivory[100],
   accent: coral[500],
   accentHover: coral[600],
-  accentActive: coral[700],
+  accentActive: coral[600],
   accentText: coral[700],
   accentSoft: coral[50],
   secondary: sea[600],
   secondaryHover: sea[700],
   secondarySoft: sea[50],
-  focusRing: coral[700], // coral-500 is only 2.2:1 on ivory; the ring uses the text coral
+  focusRing: coral[700],
   selectionBackground: coral[100],
   selectionText: ink[900],
   successText: success.text,
@@ -148,25 +144,26 @@ export const semantic = {
   inkBorder: ink[700],
   inkText: ivory[100],
   inkTextMuted: ink[300],
+  lensGlow: "#CBEAF0",
+  lensHaze: "#E0EDF2",
+  lensLine: "#CBDFE5",
 } as const;
 
 /* ----------------------------------------------------------------- type */
 
 /**
- * Outfit carries the wordmark's geometric construction into headings and
- * numerals; Figtree is the body and interface face — same geometric family
- * feel, better at 13–16px. Both are open-source (Google Fonts).
+ * Upright Manrope across display and interface; logo lettering is generated artwork.
  */
 export const font = {
-  display: "'Outfit', 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
-  body: "'Figtree', 'Outfit', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
+  display: "'Manrope', ui-sans-serif, system-ui, sans-serif",
+  body: "'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
   mono: "ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace",
   /** Email clients can't load web fonts reliably; this stack degrades gracefully. */
-  email: "'Figtree', 'Outfit', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
+  email: "'Manrope', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
 } as const;
 
 export const fontImportUrl =
-  "https://fonts.googleapis.com/css2?family=Outfit:wght@500;600&family=Figtree:wght@400;500;600&display=swap";
+  "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap";
 
 /** Modular scale, 1.25 ratio from a 16px base, in px. */
 export const typeScale = {
@@ -183,7 +180,7 @@ export const typeScale = {
 } as const;
 
 export const letterSpacing = {
-  display: "-0.025em",
+  display: "-0.015em",
   body: "0",
   label: "0.08em",
 } as const;
@@ -198,12 +195,12 @@ export const lineHeight = {
 /* ---------------------------------------------------------------- shape */
 
 export const radius = {
-  xs: 4,
-  sm: 6,
-  md: 8,
-  lg: 12,
-  xl: 20,
-  pill: 999,
+  xs: 2,
+  sm: 3,
+  md: 4,
+  lg: 6,
+  xl: 8,
+  pill: 4,
 } as const;
 
 export const shadow = {
@@ -246,6 +243,9 @@ function kebab(value: string): string {
 /** Every token as a flat `--dm-*` custom-property map. */
 export function cssVariables(): Record<string, string> {
   const flat: Flat = {};
+  flatten("prism", prism, flat);
+  flatten("orange", orange, flat);
+  flatten("lavender", lavender, flat);
   flatten("coral", coral, flat);
   flatten("ink", ink, flat);
   flatten("ivory", ivory, flat);

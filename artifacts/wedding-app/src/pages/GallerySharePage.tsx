@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { useReducedMotion } from "framer-motion";
+import { MotionReel } from "@/components/gallery/MotionReel";
 import { Link, useLocation, useParams } from "wouter";
 import {
   getGetSessionByTokenQueryKey,
@@ -371,7 +371,6 @@ function GalleryView({
   const token = session.shareToken ?? "";
   const reel = reelAsset(session.generatedAssets);
   const reelSrc = reel ? shareAssetUrl(reel.objectKey, token) : null;
-  const reduceMotion = useReducedMotion();
   const [selected, setSelected] = useState<number | null>(null);
   const activeStill = stills[selected ?? 0] ?? stills[0]!;
   const cta = useMemo(
@@ -436,18 +435,7 @@ function GalleryView({
           <div className="gv-viewer">
           <div className="gs-hero__media">
             {reelSrc && selected === null ? (
-              <video
-                src={reelSrc}
-                poster={shareAssetUrl(stills[0]!.objectKey, token)}
-                autoPlay={!reduceMotion}
-                muted
-                loop
-                playsInline
-                controls
-                preload="metadata"
-                aria-label={`Your reel at ${venueName}, AI preview`}
-                data-testid="gallery-reel"
-              />
+              <MotionReel src={reelSrc} poster={shareAssetUrl(stills[0]!.objectKey, token)} venueName={venueName} />
             ) : (
               <button type="button" className="gv-enlarge" aria-label="Open full image" onClick={() => setLightbox(selected ?? 0)}>
                 <img src={shareAssetUrl(activeStill.objectKey, token)} alt={`AI preview of the two of you at ${venueName}`} />
