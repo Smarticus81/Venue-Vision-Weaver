@@ -1,9 +1,7 @@
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
+dockerfilePath = "isolated/Preview.Dockerfile"
 
 [deploy]
-healthcheckPath = "/api/readyz"
-healthcheckTimeout = 120
-restartPolicyType = "ON_FAILURE"
+restartPolicyType = "NEVER"
 numReplicas = 1
