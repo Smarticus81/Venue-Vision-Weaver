@@ -6,7 +6,7 @@ import {buildGalleryReel} from '../lib/cinematicReel.ts';
 import {planGalleryScenes} from '../lib/scenePlan.ts';
 import {assertGalleryFrameQuality,GalleryQualityError} from '../lib/galleryQuality.ts';
 import {assertReferenceImagesValid} from '../lib/referenceImage.ts';
-import {VIDEO_MODEL} from '../lib/geminiInteractions.ts';
+import {VIDEO_MODEL, REVIEW_MODEL, sendReview,reviewBody} from '../lib/geminiInteractions.ts';
 import {createRequire} from "node:module";
 
 const local=process.env.LOCAL_INPUT;
@@ -14,7 +14,7 @@ const settings={direction:"sweeping" as const};
 const meta:any={phase:"start",shots:[],checks:[],version:'a09145a'};
 const env=process.env;
 let put:(key:string,buf:Buffer,type:string)=>Promise<void>;
-const progress=async(phase:string)=>{meta.phase=phase;await put('progress.json',Buffer.from(JSON.stringify(meta)),'application/json')};
+const progress=async(phase:string)=>{meta.phase=phase;await put('account-check.json',Buffer.from(JSON.stringify(meta)),'application/json')};
 async function main(){
  if(local){
    await mkdir(local+'/out',{recursive:true});
@@ -26,7 +26,31 @@ async function main(){
      requestChecksumCalculation:'WHEN_REQUIRED',credentials:{accessKeyId:env.PREVIEW_ACCESS!,secretAccessKey:env.PREVIEW_SECRET!}});
    const Bucket=env.PREVIEW_BUCKET;
    put=async(Key,Body,ContentType)=>{await s3.send(new PutObjectCommand({Bucket,Key,Body,ContentType,CacheControl:'private, no-store'}));};
-   try{await s3.send(new HeadObjectCommand({Bucket,Key:'progress.json'}));return;}catch(e:any){if(e?.$metadata?.httpStatusCode!==404)throw e;}
+   try{await s3.send(new HeadObjectCommand({Bucket,Key:'account-check.json'}));return;}catch(e:any){if(e?.$metadata?.httpStatusCode!==404)throw e;}
+ }
+ if(!local){
+   const key=env.GOOGLE_AI_API_KEY!;
+   const base="https://generativelanguage.googleapis.com/v1beta";
+   const configured=env.GEMINI_QUALITY_MODEL?.trim()||REVIEW_MODEL;
+   if(!/^gemini-[a-z0-9.-]{2,60}$/.test(configured))throw Error('review model');
+   meta.reviewModel=configured;
+   meta.available={};
+   for(const model of new Set([configured,REVIEW_MODEL,VIDEO_MODEL])){
+     const r=await fetch(base+'/models/'+model,{headers:{"x-goog-api-key":key},redirect:"error",signal:AbortSignal.timeout(12000)});
+     meta.available[model]=r.status;
+     await r.body?.cancel();
+   }
+   const prompt=reviewBody(configured,[{text:'Return only a short JSON object with the key ready set to true.'}]);
+   const response=await sendReview(base,configured,key,prompt,AbortSignal.timeout(45000));
+   meta.testStatus=response.status;
+   if(!response.ok){
+     const {error}=await response.json().catch(()=>({error:null}));
+     const msg=String(error?.message||'').replaceAll(key,"[omitted]").replace(/https?:[^ ]+|[A-Za-z0-9_+.-]+@[A-Za-z0-9.-]+|[A-Za-z0-9_-]{24,}|[0-9]{5,}/g,"[omitted]");
+     meta.problem={status:error?.status,reason:msg.slice(0,340)};
+     await progress('review-access-blocked');
+     return;
+   }
+   await response.body?.cancel();
  }
  await progress('inputs');
  const src=local?null:JSON.parse(env.GALLERY_SOURCE!);
