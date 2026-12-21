@@ -1075,3 +1075,39 @@ Review: full landing sections visually inspected at 1440×900 and 375×812; addi
 
 Validation: full typecheck, unit suites, security smoke, build, and actual reel encode/decode passed. Landing entry 131.71KB gzip. Local hero WebP 344KB desktop / 97KB mobile. Reduced-motion CSS disables scene transitions; no constant animation loop. Google premium film remains blocked on enabled billing/access, as separately disclosed.
 
+
+
+## Glimpse Venue · the terrace
+
+This page exists to get wedding venue sales teams to start a trial because couples
+can see their wedding in that specific space and ask about dates from the gallery.
+
+    [paired arches / Glimpse Venue]     [how / price / sign in / trial]
+    [outcome / CTA / sample]                   [wedding on terrace]
+    [AI example disclosure]                 [empty | with couple]
+    [three steps]    [cost calculator / plans]    [privacy / start]
+
+One edge-to-edge photographic stage. An empty estate switches to the same
+terrace with the couple in place. Neither frame is a real client property.
+Two original synthetic images, self-hosted WebP. The gallery examples are
+separate Higgsfield portfolio studies. No autoplay, countdown or fabricated
+bookings. The signature is a manual dissolve with native buttons and a
+reduced motion cut. Keep the faces clear on phones by moving the copy below.
+
+Dusk #191C16, paper #FAF8F0, olive #535C3B, pollen #E6EBAA, chalk #FFFDF6.
+Instrument Serif regular for invitations and headings, Figtree for actions and
+body, small tracked labels. 16px base, 1.25 scale up to fluid 112px display.
+The product mark traces the venue's paired arches. Dreemer Inc is the parent.
+
+## Glimpse Venue · Direct your reel
+
+A couple picks a look, then a camera direction. Signature uses the look as
+the default. The director controls use the existing paper, olive and dark ink
+palette. A two-column radio group fits a phone or a narrow dashboard panel.
+A four-column row appears when there is room. The camera cue, native radio
+and text label all indicate selection. No animation is required to choose.
+
+Photo one appears uncropped beside the optional height selector. The setting
+belongs to that photo and clears when the photo is removed or replaced.
+Tour-day capture and the venue dashboard share the same component and input
+convention. A short note explains the photo fallback before submission.

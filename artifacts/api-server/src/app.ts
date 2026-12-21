@@ -177,16 +177,13 @@ function indexHtml(): string | null {
 
 // The landing hero is the LCP element; preload it only when the built asset
 // exists so a missing file never costs a wasted request.
-const HERO_IMAGE_PATH = "/brand/khp-dusk-1536.webp";
-const HERO_MOBILE_IMAGE_PATH = "/brand/khp-dusk-800.webp";
+const HERO_IMAGE_PATH = "/brand/villa-1920.webp";
 let heroPreloadTag: string | null = null;
 function heroPreload(): string {
   if (heroPreloadTag === null) {
-    heroPreloadTag = [
-      [HERO_IMAGE_PATH, "(min-width: 761px)"],
-      [HERO_MOBILE_IMAGE_PATH, "(max-width: 760px)"],
-    ].filter(([asset]) => fs.existsSync(path.join(frontendDist, asset)))
-      .map(([asset, media]) => `<link rel="preload" as="image" href="${asset}" media="${media}" fetchpriority="high" />`).join("");
+    heroPreloadTag = fs.existsSync(path.join(frontendDist, HERO_IMAGE_PATH))
+      ? `<link rel="preload" as="image" href="${HERO_IMAGE_PATH}" imagesrcset="/brand/villa-960.webp 960w, /brand/villa-1920.webp 1920w" imagesizes="(max-width: 680px) 960px, 100vw" fetchpriority="high" />`
+      : "";
   }
   return heroPreloadTag;
 }
@@ -219,7 +216,7 @@ async function serveIndexHtml(res: Response, options: ShellOptions): Promise<voi
   const headTags =
     (key ? `<meta name="clerk-publishable-key" content="${escapeHtml(key)}" />` : "") +
     publicConfigMetaTag(config) +
-    (options.path === "/" ? heroPreload() : "");
+    (options.path === "/" || options.path === "/venue" ? heroPreload() : "");
 
   // The shell references hashed chunk filenames that change every deploy, so
   // it must always be revalidated — a cached stale shell means 404s on lazy
@@ -284,8 +281,8 @@ async function galleryMetaTags(shareToken: string): Promise<string | null> {
 
     const coupleName = session.coupleName || "The couple";
     const venueName = venue ? venue.name : "the venue";
-    const title = `${coupleName} at ${venueName} · Dreemer`;
-    const description = `generated preview: ${coupleName} imagined at ${venueName}, made with Dreemer.`;
+    const title = `${coupleName} at ${venueName} · Glimpse Venue`;
+    const description = `AI preview: ${coupleName} imagined at ${venueName}, made with Glimpse Venue.`;
 
     tags = galleryOpenGraphTags({
       title,
@@ -297,7 +294,7 @@ async function galleryMetaTags(shareToken: string): Promise<string | null> {
               `/api/storage${thumbnailAsset.objectKey}?shareToken=${encodeURIComponent(shareToken)}`,
             ),
           }
-        : { imageUrl: absoluteUrl("/og-image.png"), imageWidth: 1200, imageHeight: 630 }),
+        : { imageUrl: absoluteUrl("/brand/venue-social.jpg"), imageWidth: 1200, imageHeight: 630 }),
     });
   }
 

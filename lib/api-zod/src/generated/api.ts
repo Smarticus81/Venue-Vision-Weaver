@@ -614,6 +614,9 @@ export const CreateSessionParams = zod.object({
   slug: zod.coerce.string(),
 });
 
+export const createSessionBodyHeightDifferenceCmMin = -65;
+export const createSessionBodyHeightDifferenceCmMax = 65;
+
 export const createSessionBodyCouplePhotoKeysMin = 2;
 export const createSessionBodyCouplePhotoKeysMax = 3;
 
@@ -622,6 +625,20 @@ export const createSessionBodyWeddingMonthRegExp = new RegExp(
 );
 
 export const CreateSessionBody = zod.object({
+  reelDirection: zod
+    .enum(["signature", "quiet", "sweeping", "candid"])
+    .optional()
+    .describe(
+      "Camera direction for the preview. Signature follows the chosen theme. Only clients showing video consent send this field.",
+    ),
+  heightDifferenceCm: zod
+    .number()
+    .min(createSessionBodyHeightDifferenceCmMin)
+    .max(createSessionBodyHeightDifferenceCmMax)
+    .optional()
+    .describe(
+      "Optional standing height difference in centimetres, left minus right as shown in the first together photo. Zero means equal height. Omit when unknown.",
+    ),
   couplePhotoKeys: zod
     .array(zod.string())
     .min(createSessionBodyCouplePhotoKeysMin)

@@ -36,10 +36,16 @@ export type RenderAttemptOutcome = (typeof RENDER_ATTEMPT_OUTCOMES)[number];
 
 export const coupleSessionsTable = pgTable("couple_sessions", {
   id: serial("id").primaryKey(),
-  venueId: integer("venue_id").notNull().references(() => venuesTable.id, { onDelete: "cascade" }),
+  venueId: integer("venue_id")
+    .notNull()
+    .references(() => venuesTable.id, { onDelete: "cascade" }),
   status: text("status").notNull().default("pending"),
   errorMessage: text("error_message"),
   styleId: text("style_id"),
+  /** Only set for captures that disclosed video generation. */
+  reelDirection: text("reel_direction"),
+  /** Left minus right as viewed in the first photo. Purged with source media. */
+  heightDifferenceCm: integer("height_difference_cm"),
   coupleName: text("couple_name"),
   coupleEmail: text("couple_email").notNull(),
   shareToken: text("share_token").notNull().unique(),

@@ -122,7 +122,7 @@ test("a rejected custom size retries once at the standard size", async () => {
     () =>
       generateStillWithOpenAi({
         apiKey: "sk-test",
-        model: "gpt-image-2.5-sunburst",
+        model: "gpt-image-2.6-sunburst",
         prompt: "scene",
         aspectRatio: "16:9",
         images: [{ buffer: Buffer.from("x"), filename: "input-1.jpg" }],
@@ -142,7 +142,7 @@ test("a request that never answers becomes a fallback-eligible timeout error", a
         await assert.rejects(
           generateStillWithOpenAi({
             apiKey: "sk-test",
-            model: "gpt-image-2.5-sunburst",
+            model: "gpt-image-2.6-sunburst",
             prompt: "scene",
             aspectRatio: "3:4",
             images: [{ buffer: Buffer.from("x"), filename: "input-1.jpg" }],
@@ -152,7 +152,7 @@ test("a request that never answers becomes a fallback-eligible timeout error", a
             err.status === 0 &&
             err.timedOut &&
             err.retryWithFallbackModel &&
-            err.model === "gpt-image-2.5-sunburst",
+            err.model === "gpt-image-2.6-sunburst",
         );
       },
     ),
@@ -169,7 +169,7 @@ test("a content-policy refusal is a blocked error, never a fallback", async () =
       await assert.rejects(
         generateStillWithOpenAi({
           apiKey: "sk-test",
-          model: "gpt-image-2.5-sunburst",
+          model: "gpt-image-2.6-sunburst",
           prompt: "scene",
           aspectRatio: "1:1",
           images: [{ buffer: Buffer.from("x"), filename: "input-1.jpg" }],
@@ -191,14 +191,14 @@ test("the chain falls back to the next model after a timeout and reports which m
       OPENAI_API_KEY: "sk-test",
       OPENAI_API_BASE_URL: "https://mock-openai.invalid/v1",
       OPENAI_IMAGE_TIMEOUT_MS: "40",
-      IMAGE_MODELS: "gpt-image-2.5-sunburst,gpt-image-2.5-flare",
+      IMAGE_MODELS: "gpt-image-2.6-sunburst,gpt-image-2.6-flare",
     },
     () =>
       withFetch(
         ((_input: string | URL | Request, init?: RequestInit) => {
           const model = String((init?.body as FormData).get("model"));
           models.push(model);
-          if (model === "gpt-image-2.5-sunburst") return hangUntilAborted(init);
+          if (model === "gpt-image-2.6-sunburst") return hangUntilAborted(init);
           return Promise.resolve(b64Response(still));
         }) as typeof fetch,
         () =>
@@ -212,11 +212,11 @@ test("the chain falls back to the next model after a timeout and reports which m
           }),
       ),
   );
-  assert.deepEqual(models, ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"]);
-  assert.equal(result.model, "gpt-image-2.5-flare");
-  assert.equal(result.primaryModel, "gpt-image-2.5-sunburst");
+  assert.deepEqual(models, ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare"]);
+  assert.equal(result.model, "gpt-image-2.6-flare");
+  assert.equal(result.primaryModel, "gpt-image-2.6-sunburst");
   assert.equal(result.fallbackUsed, true);
-  assert.deepEqual(result.fallbackFrom, [{ model: "gpt-image-2.5-sunburst", reason: "timeout" }]);
+  assert.deepEqual(result.fallbackFrom, [{ model: "gpt-image-2.6-sunburst", reason: "timeout" }]);
   assert.deepEqual(result.usage, { inputTokens: 900, outputTokens: 4000 });
   assert.equal(imageModelFallbackStats().fallbacks, before.fallbacks + 1);
 });
@@ -227,7 +227,7 @@ test("a bad-parameter 400 from the primary model fails instead of silently rerou
   await withEnv(
     {
       OPENAI_API_KEY: "sk-test",
-      IMAGE_MODELS: "gpt-image-2.5-sunburst,gpt-image-2.5-flare",
+      IMAGE_MODELS: "gpt-image-2.6-sunburst,gpt-image-2.6-flare",
     },
     () =>
       withFetch(
@@ -252,7 +252,7 @@ test("a bad-parameter 400 from the primary model fails instead of silently rerou
         },
       ),
   );
-  assert.deepEqual(models, ["gpt-image-2.5-sunburst"]);
+  assert.deepEqual(models, ["gpt-image-2.6-sunburst"]);
 });
 
 test("the Gemini fallback sends its key in the x-goog-api-key header, never the URL", async () => {
@@ -296,14 +296,60 @@ test("the Gemini fallback sends its key in the x-goog-api-key header, never the 
   assert.deepEqual(result.usage, { inputTokens: 1200, outputTokens: 1300 });
 });
 
+test("Nano Banana 3 uses stateless Interactions and sends its key in the x-goog-api-key header, never the URL", async () => {
+  const still = await renderedStill(1536, 1536);
+  const couple = [await reference(), await reference()];
+  const seen: { url: string; key?: string }[] = [];
+  const result = await withEnv(
+    {
+      OPENAI_API_KEY: undefined,
+      GOOGLE_AI_API_KEY: "google-test-key",
+      GEMINI_API_BASE_URL: "https://mock-gemini.invalid/v1beta",
+      IMAGE_MODELS: "gemini-nano-banana-3",
+    },
+    () =>
+      withFetch(
+        (async (input: string | URL | Request, init?: RequestInit) => {
+          seen.push({ url: String(input), key: (init?.headers as Record<string, string>)["x-goog-api-key"] });
+          const body=JSON.parse(String(init?.body));
+          assert.equal(body.store,false);
+          assert.equal(body.model,"gemini-nano-banana-3");
+          assert.equal(body.response_format.aspect_ratio,"1:1");
+          return new Response(
+            JSON.stringify({
+              status:"completed",
+              steps:[{type:"model_output",content:[{type:"image",mime_type:"image/jpeg",data:still.toString("base64")}]}],
+              usage:{total_input_tokens:1200,total_output_tokens:1300},
+            }),
+            { status: 200 },
+          );
+        }) as typeof fetch,
+        () =>
+          generateCinematicStillWithMetadata({
+            prompt: "scene",
+            coupleReference: couple[0]!,
+            coupleReferences: couple,
+            venueReference: couple[1]!,
+            venueReferences: [couple[1]!],
+            aspectRatio: "1:1",
+          }),
+      ),
+  );
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0]!.url, "https://mock-gemini.invalid/v1beta/interactions");
+  assert.equal(seen[0]!.key, "google-test-key");
+  assert.equal(result.model, "gemini-nano-banana-3");
+  assert.deepEqual(result.usage, { inputTokens: 1200, outputTokens: 1300 });
+});
+
 test("configuredImageModelsFromEnv reads the provider-neutral chain with legacy fallbacks", () => {
   assert.deepEqual(configuredImageModelsFromEnv({}), [
-    "gpt-image-2.5-sunburst",
-    "gpt-image-2.5-flare",
-    "gemini-3-pro-image",
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-flare",
+    "gemini-nano-banana-3",
   ]);
-  assert.deepEqual(configuredImageModelsFromEnv({ IMAGE_MODEL: "gpt-image-2.5-flare", IMAGE_FALLBACK_MODELS: "gpt-image-2.5-flare,gemini-3-pro-image" }), [
-    "gpt-image-2.5-flare",
+  assert.deepEqual(configuredImageModelsFromEnv({ IMAGE_MODEL: "gpt-image-2.6-flare", IMAGE_FALLBACK_MODELS: "gpt-image-2.6-flare,gemini-3-pro-image" }), [
+    "gpt-image-2.6-flare",
     "gemini-3-pro-image",
   ]);
   assert.deepEqual(configuredImageModelsFromEnv({ IMAGE_MODELS: " a , b " }), ["a", "b"]);

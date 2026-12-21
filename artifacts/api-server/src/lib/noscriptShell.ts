@@ -1,4 +1,4 @@
-import { brand, font, semantic } from "@workspace/brand";
+import { font, semantic } from "@workspace/brand";
 import type { PublicConfig } from "./publicConfig.js";
 
 /*
@@ -77,16 +77,18 @@ export function renderNoscriptShell(config: PublicConfig, path: string): string 
   const parts: string[] = [`<noscript><style>${NOSCRIPT_STYLE}</style><div class="dm-noscript">`];
   parts.push(`<img src="/dreemer-lockup-email.png" alt="Dreemer" width="160" height="36" />`);
 
-  if (isGalleryPath(path)) {
+  if (path === "/dreemer") {
+    parts.push('<h1>Dreemer Inc.</h1><a href="https://www.glimpsebridal.com/">Glimpse Bridal</a> · <a href="/venue">Glimpse Venue</a>');
+  } else if (isGalleryPath(path)) {
     parts.push(
       `<p>This gallery needs JavaScript to show its images and reel. Open the link in a current browser, or ask the venue to email you the images.</p>`,
     );
   } else {
     const { pricing, trial } = config;
     const money = (amount: number) => escapeHtml(formatMoney(amount, pricing.currency));
-    parts.push(`<h1>${escapeHtml(brand.tagline)}</h1>`);
+    parts.push(`<h1>Turn tours into bookings.</h1>`);
     parts.push(
-      `<p>${escapeHtml(brand.description)}</p>`,
+      `<p>Glimpse Venue gives each touring couple a private gallery of AI wedding images, a short reel and a direct link to ask about dates.</p>`,
     );
     const priceItems = [
       `<li>Starter ${money(pricing.starterMonthly)} a month, ${pricing.starterCredits} galleries</li>`,
@@ -137,7 +139,7 @@ export function galleryOpenGraphTags(input: GalleryOpenGraphInput): string {
   return (
     `<title>${title}</title>` +
     `<meta name="description" content="${description}" />` +
-    `<meta property="og:site_name" content="Dreemer" />` +
+    `<meta property="og:site_name" content="Glimpse Venue" />` +
     `<meta property="og:type" content="website" />` +
     `<meta property="og:url" content="${pageUrl}" />` +
     `<meta property="og:title" content="${title}" />` +

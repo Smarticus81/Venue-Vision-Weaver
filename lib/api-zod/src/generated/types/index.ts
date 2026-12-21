@@ -176,6 +176,7 @@ export * from "./controlVettingCheckOutcome";
 export * from "./controlVettingEvidence";
 export * from "./createSessionBody";
 export * from "./createSessionBodyCreatedVia";
+export * from "./createSessionBodyReelDirection";
 export * from "./createVenueBody";
 export * from "./deleteSessionResponse";
 export * from "./errorEnvelope";

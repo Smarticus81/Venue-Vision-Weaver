@@ -257,8 +257,8 @@ function OrganizationSettings({ ctx }: { ctx: DashboardContext }) {
         {organization.name}
       </h3>
       <Toggle
-        title="Count our galleries in Dreemer's public numbers"
-        body="Adds your venue's totals (galleries opened, date clicks, bookings) to the anonymous figures on Dreemer's site. No names, no photos, no couple details."
+        title="Count our galleries in Glimpse Venue's public numbers"
+        body="Adds your venue's totals (galleries opened, date clicks, bookings) to the anonymous figures on Glimpse Venue's site. No names, no photos, no couple details."
         checked={organization.shareAggregates}
         onChange={(next) =>
           void patch({ shareAggregates: next }, next ? "Your totals will count toward the public numbers" : "Your totals are private again")

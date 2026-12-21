@@ -275,7 +275,7 @@ const qaConfig = mergeConfig(config, {
               fs.readFileSync(
                 path.resolve(
                   import.meta.dirname,
-                  "../public/brand/compare-room.webp",
+                  "../public/brand/" + (["frame-ceremony.webp","frame-first-dance.webp","frame-golden-hour.webp","frame-reel-still.webp"][Number(u.match(/generated\/demo-(\d+)/)?.[1])-1] ?? "compare-room.webp"),
                 ),
               ),
             );
@@ -329,7 +329,8 @@ const qaConfig = mergeConfig(config, {
           }
           let data;
           const route = u.split("?")[0] ?? u;
-          if (route === "/org")
+          if (route === "/operator/access") data = { operator: false };
+          else if (route === "/org")
             data = {
               organization,
               venues: [
@@ -348,17 +349,18 @@ const qaConfig = mergeConfig(config, {
             data = {
               styles: [
                 {
-                  id: "garden",
-                  name: "Garden romance",
+                  id: "cinematic-editorial",
+                  name: "Cinematic Editorial",
                   description:
                     "Natural light, soft florals, and a relaxed celebration.",
                 },
                 {
-                  id: "classic",
-                  name: "Timeless celebration",
+                  id: "heirloom-memory",
+                  name: "Heirloom Memory",
                   description:
                     "Clean compositions and an elegant wedding-day mood.",
                 },
+                {id:"golden-hour-dream",name:"Golden Hour Dream",description:"Romantic amber light and soft highlights."},
               ],
             };
           else if (route.startsWith("/sessions/by-token/processing"))

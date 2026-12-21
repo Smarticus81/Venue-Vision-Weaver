@@ -11,7 +11,7 @@ export default function NotFound() {
       <h2>Where to next?</h2>
       <div className="grid gap-3">
         <Link href="/" className="action-primary" data-testid="notfound-home">
-          Dreemer for venues
+          Glimpse Venue for venues
         </Link>
         <Link
           href="/find-my-gallery"

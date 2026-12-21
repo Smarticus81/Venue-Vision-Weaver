@@ -21,7 +21,7 @@
     "test:funnel": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/lib/funnel.test.ts",
     "test:billing": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/routes/billing.test.ts ./artifacts/api-server/src/lib/credits.test.ts",
     "test:sessions": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/routes/sessions.test.ts ./artifacts/api-server/src/routes/venues.test.ts",
-    "test:pipeline": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/lib/galleryQuality.test.ts ./artifacts/api-server/src/lib/galleryGeneration.test.ts ./artifacts/api-server/src/lib/openaiImageClient.test.ts",
+    "test:pipeline": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/lib/galleryQuality.test.ts ./artifacts/api-server/src/lib/galleryGeneration.test.ts ./artifacts/api-server/src/lib/openaiImageClient.test.ts ./artifacts/api-server/src/lib/cinematicReel.test.ts",
     "test:readiness": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/lib/databaseReadiness.test.ts",
     "test:governance": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/control-plane/governance.test.ts ./artifacts/api-server/src/control-plane/metrics.test.ts",
     "test:control-console": "node ./scripts/node_modules/tsx/dist/cli.mjs --test ./artifacts/api-server/src/routes/controlPlane.test.ts",

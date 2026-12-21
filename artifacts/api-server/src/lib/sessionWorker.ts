@@ -36,7 +36,7 @@ export function maxConcurrentSessionsFromEnv(env: EnvLike = process.env): number
 
 export interface SessionWorkerDeps {
   listPendingIds(limit: number): Promise<number[]>;
-  processSession(sessionId: number, options: { signal: AbortSignal }): Promise<void>;
+  processSession(sessionId: number, options: { signal: AbortSignal; deadlineAt: number }): Promise<void>;
   /** Fail + refund one session (guarded: no-op unless it is still processing). */
   failSession(sessionId: number, err: SessionDeadlineError): Promise<void>;
   /** Fail + refund processing rows older than cutoff, except excludeIds. Returns the ids reaped. */
@@ -69,7 +69,10 @@ export function createSessionWorker(deps: SessionWorkerDeps, config: SessionWork
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const work = deps.processSession(sessionId, { signal: controller.signal });
+      const work = deps.processSession(sessionId, {
+        signal: controller.signal,
+        deadlineAt: deps.now() + config.deadlineMs,
+      });
       // The job may settle after the deadline; never leave that rejection unhandled.
       work.catch(() => {});
       const deadline = new Promise<"deadline">((resolve) => {

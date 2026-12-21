@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 
 export function SiteHeader() {
   const [path] = useLocation();
-  const onHome = path === "/";
+  const onHome = path === "/" || path === "/venue";
   const isOperator = useIsOperator();
   return (
     <>
@@ -25,10 +25,10 @@ export function SiteHeader() {
       <header className="site-header page-width">
         <DreemerLogo />
         <nav aria-label="Main navigation">
-          <a href={onHome ? "#experience" : "/#experience"} className="nav-anchor">
-            Workflow
+          <a href={onHome ? "#how-it-works" : "/venue#how-it-works"} className="nav-anchor">
+            How it works
           </a>
-          <a href={onHome ? "#plans" : "/#plans"} className="nav-anchor">
+          <a href={onHome ? "#pricing" : "/venue#pricing"} className="nav-anchor">
             Pricing
           </a>
           {isOperator ? (
@@ -58,11 +58,11 @@ export function SiteFooter() {
   return (
     <footer className="site-footer page-width">
       <DreemerLogo className="text-[1.25rem]" />
-      <p>The visual sales platform for venues.</p>
+      <Link href="/dreemer">All Glimpse products</Link>
       <Link href="/pricing">Pricing</Link>
-      <Link href="/privacy">Privacy &amp; photo use</Link>
+      <Link href="/privacy">Privacy &amp; AI previews</Link>
       {config.contactEmail ? <a href={`mailto:${config.contactEmail}`}>Email us</a> : null}
-      <span>© {new Date().getFullYear()} Dreemer</span>
+      <span>© {new Date().getFullYear()} Dreemer Inc.</span>
     </footer>
   );
 }
@@ -71,7 +71,7 @@ export function FormLayout({
   children,
   title,
   description,
-  label = "Dreemer for venues",
+  label = "Glimpse Venue",
   note,
 }: {
   children: ReactNode;

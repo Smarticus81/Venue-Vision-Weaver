@@ -8,26 +8,23 @@ import type { PublicConfig } from "@workspace/api-client-react";
  */
 export function ProofRow({ config }: { config: PublicConfig }) {
   const { proof, founding, contactEmail } = config;
-  const aggregates = proof.mode === "aggregate" ? proof.aggregates ?? null : null;
+  const aggregates = proof.mode === "aggregate" ? (proof.aggregates ?? null) : null;
   const showFounding = Boolean(founding && contactEmail);
 
+  if (!aggregates && !showFounding) return null;
   return (
     <section className="proof-section page-width" aria-labelledby="proof-heading" id="proof">
       <div className="proof-grid">
         <div>
-          <p className="eyebrow">Measure what happens next</p>
-          <h2 id="proof-heading">Follow the interest.<br />Learn what works.</h2>
+          <p className="eyebrow">{aggregates ? "Results" : "Early access"}</p>
+          <h2 id="proof-heading">{aggregates ? "From participating venues" : "Join our founding venues"}</h2>
           {aggregates ? (
             <p className="section-copy">
-              These figures come from venues that opted in to share anonymised results. They update as
-              galleries are opened, shared and booked.
+              These figures come from venues that opted in to share anonymised results. They update as galleries
+              are opened, shared and booked.
             </p>
           ) : (
-            <p className="section-copy">
-              See which galleries were opened, which couples clicked to check a date, and which
-              bookings your team records. Compare the results with your own tour history—booking
-              improvements are not guaranteed.
-            </p>
+            <p className="section-copy">Help shape Glimpse Venue with feedback from your tours.</p>
           )}
         </div>
 
@@ -48,8 +45,8 @@ export function ProofRow({ config }: { config: PublicConfig }) {
               </div>
             </dl>
             <p className="caption">
-              Across {aggregates.venues} venues and {aggregates.galleries} galleries that opted in to
-              share results{aggregates.since ? `, since ${formatSince(aggregates.since)}` : ""}.
+              Across {aggregates.venues} venues and {aggregates.galleries} galleries that opted in to share
+              results{aggregates.since ? `, since ${formatSince(aggregates.since)}` : ""}.
             </p>
           </div>
         ) : showFounding && founding && contactEmail ? (
@@ -59,9 +56,9 @@ export function ProofRow({ config }: { config: PublicConfig }) {
             </p>
             <h3>Growth free for 90 days.</h3>
             <p>
-              For {founding.slotsTotal} venues who run Dreemer on real tours this season and share
-              their tour-to-booking numbers before and after, plus one quote we may print with your
-              name. You keep the galleries either way.
+              For {founding.slotsTotal} venues who run Dreemer on real tours this season and share their
+              tour-to-booking numbers before and after, plus one quote we may print with your name. You keep the
+              galleries either way.
             </p>
             <a
               className="action-secondary"
@@ -72,7 +69,6 @@ export function ProofRow({ config }: { config: PublicConfig }) {
           </div>
         ) : null}
       </div>
-
     </section>
   );
 }

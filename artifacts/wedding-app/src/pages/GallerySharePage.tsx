@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { MotionReel } from "@/components/gallery/MotionReel";
 import { Link, useLocation, useParams } from "wouter";
 import {
   getGetSessionByTokenQueryKey,
@@ -20,7 +21,6 @@ import {
   Share2,
 } from "lucide-react";
 import { CoupleChrome } from "@/components/layout/CoupleChrome";
-import { MotionReel } from "@/components/gallery/MotionReel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -371,6 +371,8 @@ function GalleryView({
   const token = session.shareToken ?? "";
   const reel = reelAsset(session.generatedAssets);
   const reelSrc = reel ? shareAssetUrl(reel.objectKey, token) : null;
+  const [selected, setSelected] = useState<number | null>(null);
+  const activeStill = stills[selected ?? 0] ?? stills[0]!;
   const cta = useMemo(
     () => dateCtaFor(venue, { weddingMonth: session.weddingMonth, coupleName: session.coupleName }),
     [venue, session.weddingMonth, session.coupleName],
@@ -426,28 +428,37 @@ function GalleryView({
       eyebrow="Your preview at"
       action={cta ? <DateCtaLink cta={cta} compact onClick={() => track("cta_click")} testId="venue-cta-header" /> : null}
       mainClassName="gs-main"
-      footerNote={`Every image here is a generated preview, imagined at ${venueName} from the couple's photos and the venue's own photos.`}
+      footerNote={`Every image here is an AI preview, imagined at ${venueName} from the couple's photos and the venue's own photos.`}
     >
       <div className="gs-page" data-testid="gallery-view" data-has-sticky={!!cta}>
         <section className="gs-hero">
+          <div className="gv-viewer">
           <div className="gs-hero__media">
-            {reelSrc ? (
-              <MotionReel
-                key={reelSrc}
-                src={reelSrc}
-                poster={shareAssetUrl(stills[0]!.objectKey, token)}
-                venueName={venueName}
-              />
+            {reelSrc && selected === null ? (
+              <MotionReel src={reelSrc} poster={shareAssetUrl(stills[0]!.objectKey, token)} venueName={venueName} />
             ) : (
-              <img src={shareAssetUrl(stills[0]!.objectKey, token)} alt={`generated preview of the two of you at ${venueName}`} />
+              <button type="button" className="gv-enlarge" aria-label="Open full image" onClick={() => setLightbox(selected ?? 0)}>
+                <img src={shareAssetUrl(activeStill.objectKey, token)} alt={`AI preview of the two of you at ${venueName}`} />
+              </button>
             )}
-            <span className="gs-tag">generated preview, imagined at {venueName}</span>
+            <span className="gs-tag">AI preview, imagined at {venueName}</span>
+          </div>
+          <div className="gv-frames" role="group" aria-label="Your gallery">
+            {reelSrc && <button type="button" aria-pressed={selected === null} onClick={() => setSelected(null)}>Reel</button>}
+            {stills.map((still,i) => (
+              <button key={still.id} type="button" aria-label={`Show image ${i+1}`}
+                aria-pressed={selected === i || (!reelSrc && selected === null && i === 0)}
+                onClick={() => setSelected(i)}>
+                <img src={shareAssetUrl(still.objectKey,token)} alt="" />
+              </button>
+            ))}
+          </div>
           </div>
           <div className="gs-hero__copy">
             <p className="eyebrow">Your gallery</p>
             <h1>{title}</h1>
             <p className="cp-lede">
-              Four images and a short reel, imagined in {venueName}'s real spaces from your photos.
+              {reelSrc ? "Watch your reel or choose a portrait." : "Choose a portrait to see it up close."} Compare each scene with the real space below.
             </p>
             {cta ? (
               <div className="gs-apex">
@@ -495,8 +506,8 @@ function GalleryView({
                   aria-label={`Open image ${i + 1} of ${stills.length}${name ? `, ${name}` : ""}`}
                   data-testid={`gallery-still-${i}`}
                 >
-                  <img src={src} alt={`generated preview of the couple at ${venueName}${name ? `: ${name.toLowerCase()}` : ""}`} loading={i === 0 ? "eager" : "lazy"} />
-                  <span className="gs-tag">generated preview, imagined at {venueName}</span>
+                  <img src={src} alt={`AI preview of the couple at ${venueName}${name ? `: ${name.toLowerCase()}` : ""}`} loading={i === 0 ? "eager" : "lazy"} />
+                  <span className="gs-tag">AI preview, imagined at {venueName}</span>
                 </button>
                 {real && venue ? (
                   <div className="gs-pair__real">
@@ -623,10 +634,10 @@ function Lightbox({
         <DialogTitle className="sr-only">
           Image {(index ?? 0) + 1} of {count}
         </DialogTitle>
-        <DialogDescription className="sr-only">generated preview, imagined at {venueName}. Swipe or use the arrow keys.</DialogDescription>
+        <DialogDescription className="sr-only">AI preview, imagined at {venueName}. Swipe or use the arrow keys.</DialogDescription>
         {current ? (
           <div className="gs-lightbox__stage" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
-            <img src={src} alt={`generated preview of the couple at ${venueName}`} draggable={false} />
+            <img src={src} alt={`AI preview of the couple at ${venueName}`} draggable={false} />
           </div>
         ) : null}
         <div className="gs-lightbox__bar">
@@ -635,7 +646,7 @@ function Lightbox({
           </button>
           <p>
             {(index ?? 0) + 1} / {count}
-            {name ? ` · ${name}` : ""} · generated preview, imagined at {venueName}
+            {name ? ` · ${name}` : ""} · AI preview, imagined at {venueName}
           </p>
           <a href={src} download onClick={onDownload} aria-label="Save this image">
             <Download size={18} />

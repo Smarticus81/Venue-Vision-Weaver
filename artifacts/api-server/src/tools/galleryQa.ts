@@ -1,4 +1,7 @@
 import dotenv from "dotenv";
+import { parseDirection, heightGuide, type PortraitSettings } from "../lib/direction.js";
+import type { MotionShot } from "../lib/cinematicReel.js";
+import { VIDEO_MODEL } from "../lib/geminiInteractions.js";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -37,6 +40,7 @@ interface CliOptions {
   venueDir: string;
   outDir: string;
   styleId: string;
+  settings: PortraitSettings;
   /** Venue name for the reel's title card (optional). */
   venueName: string | null;
   allowNonpassing: boolean;
@@ -92,17 +96,20 @@ function usage(): never {
   console.error(
     [
       "Usage:",
-      "  pnpm run gallery:qa -- --couple ./samples/couple --venue ./samples/venue [--out ./qa-output/live] [--style cinematic-editorial] [--venue-name \"Willow & Stone\"]",
+      '  pnpm run gallery:qa -- --couple ./samples/couple --venue ./samples/venue [--out ./qa-output/live] [--style cinematic-editorial] [--venue-name "Willow & Stone"]',
       "",
       "Required:",
       "  --couple   Folder with 2-3 clear couple reference images.",
       "  --venue    Folder with at least 5 venue reference images ordered by coverage:",
       "             1 exterior/facade, 2 ceremony, 3 reception, 4 detail, 5 natural-light view.",
+      "Optional controls",
+      "  --direction signature|quiet|sweeping|candid   Match the public camera selector.",
+      "  --height-cm N   Left minus right in the first couple photo, from -65 to 65.",
       "  --consent-confirmed  Confirm the couple and venue references are authorized for this QA run.",
       "  --allow-nonpassing  Exit 0 even if the automated QA summary fails (local plumbing only).",
       "",
       "Environment:",
-      "  OPENAI_API_KEY must be set for the gpt-image-2.5 gallery renderer.",
+      "  OPENAI_API_KEY must be set for the gpt-image-2.6 gallery renderer.",
       "  GOOGLE_AI_API_KEY or GEMINI_API_KEY must be set for the quality judge and venue selector.",
       "  GALLERY_QUALITY_GATE=off can disable judge scoring for local plumbing tests.",
     ].join("\n"),
@@ -115,6 +122,7 @@ function parseArgs(argv: string[]): CliOptions {
   const flags = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
+    if (i === 0 && arg === "--") continue;
     if (!arg.startsWith("--")) usage();
     const key = arg.slice(2);
     if (key === "allow-nonpassing" || key === "consent-confirmed") {
@@ -138,11 +146,16 @@ function parseArgs(argv: string[]): CliOptions {
     );
   }
 
+  const direction = parseDirection(values.get("direction") ?? "signature");
+  if (!direction) throw new Error("Unsupported direction");
+  const heightDifferenceCm = values.has("height-cm") ? Number(values.get("height-cm")) : undefined;
+  heightGuide(heightDifferenceCm);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   return {
     coupleDir: resolveFromRepo(couple),
     venueDir: resolveFromRepo(venue),
     outDir: resolveFromRepo(values.get("out") ?? `qa-output/gallery-${stamp}`),
+    settings: { direction, heightDifferenceCm },
     styleId: values.get("style") ?? "cinematic-editorial",
     venueName: values.get("venue-name") ?? null,
     allowNonpassing,
@@ -239,6 +252,7 @@ function minNullable(values: Array<number | null>): number | null {
 }
 
 function summarizeQa(report: {
+  motionShots?: MotionShot[];
   frames: FrameQaReport[];
   renderAttempts: QaRenderAttempt[];
   reelPath?: string;
@@ -250,6 +264,14 @@ function summarizeQa(report: {
   });
   const warnings: string[] = [];
   if (report.frames.length !== 4) warnings.push(`Expected 4 frames; found ${report.frames.length}.`);
+  if (
+    process.env.GALLERY_VIDEO_MODE === VIDEO_MODEL &&
+    !["grand-venue", "intimate-moment"].every((id) =>
+      report.motionShots?.some((shot) => shot.sceneId === id && shot.status === "accepted"),
+    )
+  ) {
+    warnings.push("Motion QA requires both reviewed video shots. Inspect motionShots for fallback reasons.");
+  }
   if (!report.reelPath) warnings.push("Motion reel was not produced.");
   if (report.failed) warnings.push(`Generation failed: ${report.failed}`);
   if (framePasses.some((pass) => !pass)) warnings.push("One or more frames did not pass the automated judge.");
@@ -282,7 +304,9 @@ function summarizeQa(report: {
   if (minCompositionScore === null) warnings.push("Automated composition scores are missing.");
   for (const frame of report.frames) {
     if (frame.judgeStatus === "unjudged") {
-      warnings.push(`${frame.sceneId} was not judged (quality judge unavailable); production would hold this gallery for owner review.`);
+      warnings.push(
+        `${frame.sceneId} was not judged (quality judge unavailable); production would hold this gallery for owner review.`,
+      );
     } else if (frame.judgeStatus === "below_target") {
       warnings.push(`${frame.sceneId} shipped below the strict targets (best of ${frame.attempts} attempts).`);
     }
@@ -333,6 +357,9 @@ function qualitySummary(report: unknown): string {
     `Likeness: ${scoreCell(q.likenessScore)}`,
     `Partner 1: ${scoreCell(q.partnerOneLikenessScore)}`,
     `Partner 2: ${scoreCell(q.partnerTwoLikenessScore)}`,
+    `Relative height ${q.heightConsistent === true ? "matches" : "needs review"}`,
+    `Anatomy and wardrobe ${q.anatomyConsistent === true ? "match" : "need review"}`,
+    `Architecture ${q.architectureConsistent === true ? "matches" : "needs review"}`,
     `Distinct identities: ${q.partnerIdentitySeparation === true ? "yes" : "no"}`,
     `Venue: ${scoreCell(q.venueScore)}`,
     `Composition: ${scoreCell(q.compositionScore)}`,
@@ -352,11 +379,14 @@ async function writeHtmlReview(params: {
   report: {
     generatedAt: string;
     style: { id: string; name: string };
+    motionShots?: MotionShot[];
+    direction?: string;
     models: {
       image: string;
       imageFallbacks: string[];
       imageSize: string;
       imageQuality: string;
+      video?: string;
       quality: string;
       qualityGate: string;
     };
@@ -391,9 +421,7 @@ async function writeHtmlReview(params: {
     .map((frame, index) => {
       const venueRefs = frame.venueReferences
         .map((ref) => {
-          const label = ref.coverage
-            ? `${ref.coverage.replace("_", " ")} venue reference`
-            : "Venue reference";
+          const label = ref.coverage ? `${ref.coverage.replace("_", " ")} venue reference` : "Venue reference";
           return `<figure><img src="${srcFromReportPath(outDir, ref.file)}" alt="${escapeHtml(label)} used for ${escapeHtml(frame.sceneTitle)}" /><figcaption>${escapeHtml(label)}<br />sha256 ${escapeHtml(ref.sha256.slice(0, 12))}</figcaption></figure>`;
         })
         .join("");
@@ -517,7 +545,8 @@ async function writeHtmlReview(params: {
 
   ${
     report.reelPath
-      ? `<section class="panel"><p class="eyebrow">Motion reel</p><video src="${srcFromReportPath(outDir, report.reelPath)}" controls playsinline></video></section>`
+      ? `<section class="panel"><p class="eyebrow">Motion reel · ${escapeHtml(report.direction ?? "signature")}</p>
+      <p>${(report.motionShots ?? []).map((shot) => escapeHtml(shot.sceneId + " · " + shot.status)).join(" / ") || "Photo sequence"}</p><video src="${srcFromReportPath(outDir, report.reelPath)}" controls playsinline></video></section>`
       : ""
   }
 </main>
@@ -533,20 +562,21 @@ async function main(): Promise<void> {
     { polishGalleryFrame },
     { renderGalleryFrameWithQuality, userMessageForStillError, defaultGalleryRenderDeps },
     { planGalleryScenes },
-    { buildKenBurnsSlideshow },
-    { findGalleryStyle, GALLERY_STYLES },
+    { buildGalleryReel },
+    { findGalleryStyle },
     { configuredImageModels },
     { assertReferenceImagesValid },
   ] = await Promise.all([
     import("../lib/galleryFrame.js"),
     import("../lib/galleryGeneration.js"),
     import("../lib/scenePlan.js"),
-    import("../lib/motionReel.js"),
+    import("../lib/cinematicReel.js"),
     import("../lib/galleryStyles.js"),
     import("../lib/stillImageClient.js"),
     import("../lib/referenceImage.js"),
   ]);
-  const style = findGalleryStyle(options.styleId) ?? GALLERY_STYLES[0]!;
+  const style = findGalleryStyle(options.styleId);
+  if (!style) throw new Error("Choose a valid gallery style");
   const sessionId = Date.now();
 
   const [coupleRefs, rawVenueRefs] = await Promise.all([
@@ -561,11 +591,14 @@ async function main(): Promise<void> {
   const report: {
     generatedAt: string;
     style: { id: string; name: string };
+    motionShots?: MotionShot[];
+    direction?: string;
     models: {
       image: string;
       imageFallbacks: string[];
       imageSize: string;
       imageQuality: string;
+      video?: string;
       quality: string;
       qualityGate: string;
     };
@@ -583,12 +616,13 @@ async function main(): Promise<void> {
   } = {
     generatedAt: new Date().toISOString(),
     style: { id: style.id, name: style.name },
+    direction: options.settings.direction,
     models: {
-      image: configuredImageModels()[0] ?? "gpt-image-2.5-sunburst",
+      image: configuredImageModels()[0] ?? "gpt-image-2.6-sunburst",
       imageFallbacks: configuredImageModels().slice(1),
       imageSize: process.env.OPENAI_IMAGE_SIZE ?? "per-scene",
       imageQuality: process.env.OPENAI_IMAGE_QUALITY ?? "high",
-      quality: process.env.GEMINI_QUALITY_MODEL ?? "gemini-2.5-pro",
+      quality: process.env.GEMINI_QUALITY_MODEL ?? "gemini-helium",
       qualityGate: process.env.GALLERY_QUALITY_GATE === "off" ? "off" : "on",
     },
     inputs: {
@@ -608,17 +642,22 @@ async function main(): Promise<void> {
     operatorReview: [
       "Open each polished still and confirm both faces are instantly recognizable.",
       "Confirm the first five venue references map to exterior, ceremony, reception, detail, and natural-light coverage.",
-      "Confirm the venue is the uploaded venue, not a generic replacement.",
+      "Compare eye lines, relative standing height, shoes and ground contact with the joint photo.",
+      "Trace walls, doorways, floor seams and shadows as the camera moves. Reject new architectural features.",
+      "Scrub both shots for facial drift, warped hands, changes in clothing, blinking artifacts and sliding feet.",
       "Confirm the couple appears naturally composited with correct scale, shadows, lighting, and no extra people.",
-      "Open the MP4 reel and confirm branding/motion is acceptable for a sales follow-up.",
+      "Watch the full reel on a phone and confirm the selected camera direction, branding and picture quality.",
     ],
   };
 
   try {
     const polishedFrames: Buffer[] = [];
-    const scenes = planGalleryScenes();
+    const scenes = planGalleryScenes(true);
+    const venueReferenceIndexes: number[][] = [];
 
-    for (let i = 0; i < scenes.length; i++) {
+    const wide = scenes.findIndex((scene) => scene.id === "grand-venue");
+    let wardrobe: Buffer | undefined;
+    for (const i of [wide, ...scenes.map((_, index) => index).filter((index) => index !== wide)]) {
       const scene = scenes[i]!;
       const renderAttempts: Array<Record<string, unknown>> = [];
       const result = await renderGalleryFrameWithQuality(
@@ -627,6 +666,8 @@ async function main(): Promise<void> {
           scene,
           style,
           sceneIndex: i,
+          settings: options.settings,
+          wardrobe,
           coupleBuffers: coupleRefs,
           venueBuffers: venueRefs,
         },
@@ -648,8 +689,9 @@ async function main(): Promise<void> {
 
       await writeFile(rawPath, result.raw);
       await writeFile(polishedPath, polished);
-      polishedFrames.push(polished);
-
+      polishedFrames[i] = polished;
+      if (i === wide && result.judgeStatus === "passed") wardrobe = polished;
+      venueReferenceIndexes[i] = result.venueReferenceIndexes;
       report.frames.push({
         sceneId: scene.id,
         sceneTitle: scene.title,
@@ -670,7 +712,22 @@ async function main(): Promise<void> {
       });
     }
 
-    const reel = await buildKenBurnsSlideshow(polishedFrames, 4, { venueName: options.venueName });
+    report.frames.sort(
+      (a, b) => scenes.findIndex((s) => s.id === a.sceneId) - scenes.findIndex((s) => s.id === b.sceneId),
+    );
+    const { reel, model, shots } = await buildGalleryReel(polishedFrames, options.venueName, undefined, {
+      sessionId,
+      consent: options.consentConfirmed,
+      settings: options.settings,
+      styleId: style.id,
+      venueReferenceIndexes,
+      passed: report.frames.map((frame) => frame.judgeStatus === "passed"),
+      coupleReferences: coupleRefs,
+      venueReferences: venueRefs,
+      judgeFrame: defaultGalleryRenderDeps.judgeFrame,
+    });
+    report.models.video = model;
+    report.motionShots = shots;
     const reelPath = path.join(options.outDir, "dreemer-motion-reel.mp4");
     await writeFile(reelPath, reel);
     report.reelPath = rel(reelPath);

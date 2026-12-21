@@ -63,11 +63,11 @@ function CreateVenueLayout() {
   return (
     <FormLayout
       label="Create your venue"
-      title="Set up in one sitting."
+      title="Bring your venue to life."
       description={
         hasExistingOrganization === true
           ? "Add your venue. Credits are shared across every venue in the business."
-          : "Create your sign-in, then add your venue. Your first galleries are on us, and credits are shared across every venue you add."
+          : "Sign up and name your venue. You can import photos from your website next."
       }
       note={note}
     >
@@ -101,7 +101,7 @@ function SignUpStep() {
       <div className="signup-step-head">
         <p className="eyebrow mb-3 text-brand">Step 1 of 2</p>
         <h2 className="font-display text-3xl font-semibold tracking-tight">Create your sign-in</h2>
-        <p className="mt-2 text-muted-foreground">Next you add your venue. That is the whole setup.</p>
+        <p className="mt-2 text-muted-foreground">Next, add your venue name.</p>
       </div>
       <SignUp
         appearance={brandAppearance}
@@ -281,7 +281,7 @@ function VenueForm() {
         <p className="mt-2 text-muted-foreground">
           {hasVenue
             ? `New venues share the plan and credits of ${orgQuery.data?.organization.name ?? "your account"}.`
-            : "The name couples will see on their gallery. Photos and the rest come next, on your dashboard."}
+            : "Only the venue name is required."}
         </p>
         {prefill.claimToken ? (
           <p className="mt-3 text-sm text-muted-foreground" role="status">
@@ -356,7 +356,7 @@ function VenueForm() {
             <p id={`${websiteId}-hint`} className={`text-xs leading-relaxed ${websiteInvalid ? "text-danger" : "text-muted-foreground"}`}>
               {websiteInvalid
                 ? "That does not look like a web address."
-                : "We can pull photos of your spaces from it so your first gallery is minutes away."}
+                : "Import venue photos from this site."}
             </p>
           </div>
 

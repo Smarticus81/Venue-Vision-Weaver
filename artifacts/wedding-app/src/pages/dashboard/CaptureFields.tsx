@@ -4,6 +4,7 @@ import { getListGalleryStylesQueryKey, useListGalleryStyles } from "@workspace/a
 import { Button } from "@/components/ui/button";
 import { MAX_COUPLE_PHOTOS, MIN_COUPLE_PHOTOS } from "./capture";
 import { upcomingMonths } from "./galleryStats";
+import { ReelControls } from "@/components/ReelControls";
 import { ACCEPTED_IMAGE_TYPES } from "./photoQueue";
 import type { CoupleCapture } from "./useCoupleCapture";
 
@@ -95,7 +96,12 @@ export function CouplePhotoSlots({
 
       <div className="flex flex-wrap gap-2">
         {withCamera ? (
-          <Button type="button" variant="outline" onClick={() => cameraRef.current?.click()} disabled={full || capture.busy}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => cameraRef.current?.click()}
+            disabled={full || capture.busy}
+          >
             <Camera className="h-4 w-4" /> Take a photo
           </Button>
         ) : null}
@@ -109,7 +115,8 @@ export function CouplePhotoSlots({
         </Button>
       </div>
       <p className="field-hint">
-        Two or three clear photos with both faces in good light. Phone photos are fine.
+        First, both partners standing side by side on level ground, head to toe. Add a close-up of each face in
+        good light.
       </p>
       {capture.notice ? (
         <p className="field-hint" data-tone="danger" role="status">
@@ -125,31 +132,41 @@ export function StylePicker({ capture, idPrefix }: { capture: CoupleCapture; idP
     query: { queryKey: getListGalleryStylesQueryKey(), staleTime: 10 * 60_000, retry: 1 },
   });
   const list = styles.data?.styles ?? [];
-  if (list.length <= 1) return null;
+
   const selected = capture.styleId ?? list[0]?.id ?? null;
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-semibold">Gallery style</legend>
-      <div className="style-options" role="radiogroup">
-        {list.map((style) => {
-          const checked = selected === style.id;
-          return (
-            <label key={style.id} className="style-option relative" data-checked={checked ? "true" : "false"}>
-              <input
-                type="radio"
-                name={`${idPrefix}-style`}
-                value={style.id}
-                checked={checked}
-                onChange={() => capture.setStyleId(style.id)}
-                disabled={capture.busy}
-              />
-              <strong>{style.name}</strong>
-              <small>{style.description}</small>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
+    <>
+      {list.length > 1 && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-semibold">Gallery style</legend>
+          <div className="style-options" role="radiogroup">
+            {list.map((style) => {
+              const checked = selected === style.id;
+              return (
+                <label key={style.id} className="style-option relative" data-checked={checked ? "true" : "false"}>
+                  <input
+                    type="radio"
+                    name={`${idPrefix}-style`}
+                    value={style.id}
+                    checked={checked}
+                    onChange={() => capture.setStyleId(style.id)}
+                    disabled={capture.busy}
+                  />
+                  <strong>{style.name}</strong>
+                  <small>{style.description}</small>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
+      <ReelControls
+        value={capture.reel}
+        onChange={capture.setReel}
+        together={capture.photos[0]?.preview}
+        disabled={capture.busy}
+      />
+    </>
   );
 }
 
@@ -205,7 +222,7 @@ export function ConsentCheck({
         data-testid={`${id}-input`}
       />
       <span>
-        Both of them agreed to a generated preview of their wedding at {venueName}, made from these photos. Their photos are
+        Both partners agreed to AI images and a video of their wedding at {venueName}, made from these photos. Their photos are
         deleted {retentionDays} days after the gallery is delivered.
       </span>
     </label>
