@@ -82,8 +82,7 @@ export function Hero({ trial }: { trial: TrialConfig }) {
           Their wedding.
         </h1>
         <p>
-          Show couples their wedding at your venue with four AI photos, a short film and a direct link to check
-          their date.
+          Give couples four AI wedding photos, a personal reel and a link to check their date.
         </p>
         <div className="gv-actions">
           <Link

@@ -194,26 +194,61 @@ GEMINI_VENUE_SELECTOR_MODEL=gemini-helium
 GALLERY_VIDEO_MODE=gemini-omni-1.2-flash
 ```
 
-Use the same gallery QA command with consent for both photos and motion.
-Check `quality-report.json` for `models.video`. Production verification rejects
-a local slideshow if Omni is configured. Inspect the actual MP4 throughout
-for face, hand, clothing and architecture changes. Sampled reviews cannot
-guarantee temporal consistency. Record total wall time and provider spend.
-Per-still telemetry excludes video and review charges.
+### Rehearse the customer flow
 
-The optional motion path uses one 5-second 720p generation from the newly
-approved 16:9 venue still. The video request contains just that still and a
-fixed prompt. Two extracted frames go through the same Gemini likeness and
-venue check as stills, including the original references. Interactions are
-synchronous with storage disabled. Audio is removed. Unavailable providers,
-failed reviews, invalid clips, requests without recorded consent and reused
-wide frames keep the local reel. The worker's session deadline takes precedence.
+Apply `supabase/migrations/20261221064327_venue_direction.sql` before deploying
+the server. Existing sessions have null camera and height fields. Those
+sessions keep their original gallery format and cannot start a video request.
 
-Deploy the consent text before enabling motion. Drain retries from earlier
-consent versions. Confirm the account supports these endpoints, enable owner
-review on a pilot venue and check actual delivery, mobile playback, date links
-and the one-credit debit. Set `GALLERY_VIDEO_MODE=slideshow` to roll back
-motion separately. Existing explicit model pins do not change automatically.
+Use references authorized for both photos and video. Put the joint standing
+photo first. This example records a partner on the right who is 15 cm taller.
+
+```bash
+pnpm run gallery:qa -- --couple ./samples/couple --venue ./samples/venue \
+  --out ./qa-output/live-gallery --style golden-hour-dream \
+  --direction candid --height-cm -15 --venue-name "Willow & Stone" --consent-confirmed
+```
+
+Positive values mean the person on the left is taller. Zero means equal.
+Omit `--height-cm` if unknown. Height is a visual guide, not a measurement
+of the rendered output. Check photos with a shared floor plane and allow for
+shoes, pose and slope. Check identity after a change in position.
+
+- **Signature** follows the look. Editorial uses a glide, Heirloom a quiet
+  push and Golden Hour a candid arc.
+- **Quiet** pairs a nearly fixed wide frame with an eye-level two-shot.
+- **Sweeping** glides across the location before easing closer.
+- **Candid** pairs a lateral shift with a small arc around a shared smile.
+
+### Check the result
+
+Start with the reviewed full-length venue view. The renderer can reuse its
+wardrobe in the other views. Compare faces and the room against the original
+photos. Reject new openings, windows, stairs or guests. Inspect texture,
+lighting, cloth and contact shadows where something moves out of the way.
+Keep unsupported areas hidden or reduce camera travel. No model can recover
+an unseen part of the building with certainty.
+
+The worker requests at most two 5-second, 16:9 shots at 1080p (provider
+upscaled). Each request includes one freshly checked still and a fixed
+direction prompt. Interactions are synchronous with storage disabled.
+The server strips sound and metadata, rejects short, frozen, undersized or
+wrong-aspect clips, then compares six ordered samples per clip with the anchor
+and original references. A failed shot uses a locally animated photo. If
+both pass, a branded reel runs for 16 seconds with the venue credit at the end.
+
+Confirm `models.video` and both `motionShots` in `quality-report.json`.
+An accepted close shot and wide shot are both required for a motion release.
+Watch the entire MP4 on a phone, including the frames between samples.
+Check pause, seek, start and replay. Record reviewer acceptance, timing and
+provider cost. Image telemetry excludes video and review charges. Synthetic
+runs are for transport checks only and cannot establish visual fidelity.
+
+Enable owner review on a pilot venue. Check actual delivery, date links and
+the one-credit debit. Keep the existing session deadline. The worker reserves
+a minute for local encoding and upload. Set `GALLERY_VIDEO_MODE=slideshow`
+to stop new video calls while retaining directed photo reels. Existing model
+pins must be updated explicitly.
 
 Provider contracts are documented in the [OpenAI image guide](https://developers.openai.com/api/docs/guides/image-generation),
 [Gemini image guide](https://ai.google.dev/gemini-api/docs/image-generation),

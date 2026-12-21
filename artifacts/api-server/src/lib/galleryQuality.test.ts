@@ -27,6 +27,7 @@ const passingReport = {
   partnerOneLikenessScore: 0.88,
   partnerTwoLikenessScore: 0.86,
   partnerIdentitySeparation: true,
+  heightConsistent:true, anatomyConsistent:true, architectureConsistent:true, motionConsistent:true,
   venueScore: 0.85,
   compositionScore: 0.8,
   exactlyTwoPartners: true,
@@ -228,4 +229,13 @@ test("a quality failure names the closest scores for the owner only", () => {
   assert.equal(failure.category, "quality");
   assert.match(failure.detail, /face match 40%/);
   assert.ok(!failure.coupleMessage.includes("%"));
+});
+
+test("physical and temporal errors are hard failures even when every score is high", () => {
+  for (const key of ["heightConsistent", "anatomyConsistent", "architectureConsistent", "motionConsistent"]) {
+    const report = { ...passingReport, [key]: false };
+    assert.ok(thresholdFailures(report).length, key);
+    assert.ok(acceptanceFloorFailures(report).length, key);
+    assert.throws(() => parseJudgeReport(JSON.stringify({ ...passingReport, [key]: undefined })), JudgeFormatError);
+  }
 });

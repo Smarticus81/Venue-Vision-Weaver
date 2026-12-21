@@ -55,22 +55,28 @@ try {
   }
   await page.goto(base + "/preview/willow");
   await testId("couple-photo-input").setInputFiles(
-    ["villa-960", "compare-couple"].map((name) =>
+    ["compare-couple", "villa-960"].map((name) =>
       path.resolve(import.meta.dirname, `../public/brand/${name}.webp`),
     ),
   );
   await testId("choose-style-button").click();
+  await testId("reel-candid").check();
+  await testId("reel-height").selectOption("-15");
   await testId("style-couple-email").fill("example@example.test");
   assert.ok(await testId("generate-button").isDisabled());
   await testId("couple-consent").check();
   await testId("style-back-button").click();
-  await testId("remove-couple-photo-1").click();
+  await testId("remove-couple-photo-0").click();
   assert.ok(await testId("choose-style-button").isDisabled());
   await testId("couple-photo-input").setInputFiles(
     path.resolve(import.meta.dirname, "../public/brand/compare-couple.webp"),
   );
   await testId("choose-style-button").click();
   assert.ok(!(await testId("couple-consent").isChecked()));
+  assert.equal(await testId("reel-height").inputValue(), "");
+  assert.ok(await testId("reel-candid").isChecked());
+  await testId("reel-height").selectOption("-12");
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   assert.equal(uploads, 0);
   await testId("couple-consent").check();
   await testId("generate-button").click();
@@ -82,11 +88,26 @@ try {
   );
   await testId("venue-contact-cta").waitFor();
   assert.equal(uploads, 2);
+  assert.equal(submitted.reelDirection, "candid");
+  assert.equal(submitted.heightDifferenceCm, -12);
   assert.equal(submitted.consent, true);
   assert.equal(submitted.couplePhotoKeys.length, 2);
   assert.equal(submitted.createdVia, "couple_link");
+  await page.goto(base + "/dashboard/tour/willow");
+  await testId("tour-photo-input").setInputFiles(
+    ["compare-couple", "villa-960"].map((name) =>
+      path.resolve(import.meta.dirname, `../public/brand/${name}.webp`),
+    ),
+  );
+  await testId("reel-quiet").check();
+  await testId("reel-height").selectOption("0");
+  await testId("tour-consent-input").check();
+  await page.getByRole("button", { name: "Remove couple photo 1" }).click();
+  assert.equal(await testId("reel-height").inputValue(), "");
+  assert.ok(!(await testId("tour-consent-input").isChecked()));
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log("Venue onboarding, comparison, product navigation and couple flow passed.");
+  console.log("Venue onboarding, comparison, product navigation couple flow and tour capture passed.");
 } finally {
   await browser.close();
 }

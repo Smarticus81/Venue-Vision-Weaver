@@ -716,3 +716,50 @@ body {
     min-height: clamp(720px, 84svh, 930px);
   }
 }
+
+/* The director works in the public flow, the tour tablet and the narrow owner panel. */
+.gv-direction {
+  container-type: inline-size;
+  min-inline-size: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  margin: 1rem 0;
+  color: var(--gv-dusk);
+}
+.gv-direction legend { font: 600 1.06rem/1.3 var(--dm-font-display); margin-bottom: .75rem; }
+.gv-direction__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.gv-direction__choices label {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  line-height: 1.25;
+  background: var(--gv-chalk);
+  border: 1px solid #d7d9ca;
+  padding: 13px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.gv-direction__choices label[data-selected="true"] { color: var(--gv-paper); background: var(--gv-dusk); border-color: var(--gv-dusk); }
+.gv-direction__choices input {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--gv-pollen);
+}
+.gv-direction__choices label:focus-within, .gv-scale select:focus-visible { outline: 2px solid var(--gv-olive); outline-offset: 2px; }
+.gv-direction__choices svg { margin-bottom: 6px; }
+.gv-direction__choices [data-selected="true"] svg { color: var(--gv-pollen); }
+.gv-direction__choices strong, .gv-scale strong { font-size: 15px; font-weight: 650; }
+.gv-direction__choices span, .gv-scale, .gv-scale small, .gv-direction > p { font-size: 13px; line-height: 1.4; }
+.gv-direction > p { color: #525744; margin-top: .65rem; }
+.gv-scale { display:grid; grid-template-columns: 20% minmax(0, 1fr); align-items:center; gap: 14px; margin-top:1.25rem; }
+.gv-scale img { object-fit:contain; width:100%; height:94px; border-radius:4px; background: #191c160a; }
+.gv-scale select { display:block; background: var(--gv-chalk); width: 100%; font:inherit; font-size:16px; padding: 7px 4px; min-height:44px; border:1px solid #c2c4b8; border-radius:4px; margin:5px 0; }
+@container (min-width: 510px) {
+  .gv-direction__choices { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .gv-scale { grid-template-columns: 120px minmax(0, 1fr); }
+}

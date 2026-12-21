@@ -24,14 +24,16 @@ Growth) or buy credit packs.
    the ceremony space, reception space and grounds, pick gallery styles, get
    the QR code and link.
 3. **Couple flow** at `/preview/:slug`: the couple uploads two or three
-   reference photos of themselves, both agree to the AI preview, and they
-   wait while the pipeline renders. On a tour, the coordinator can start the
+   reference photos, choose a look and a camera direction, and confirm both
+   partners agree to the AI images and video. A standing height difference
+   can be added using left and right in the first photo. On a tour, the coordinator can start the
    gallery from their phone in tour-day mode (`/dashboard/tour/:slug`).
 4. **Rendering**: the API server builds four scenes from the venue's own photos
    and the couple's references (OpenAI gpt-image-2.6 first, Gemini as the
    fallback), runs a multimodal quality gate (likeness, venue fidelity,
    composition, hard integrity checks), and assembles the motion reel with
-   ffmpeg. Optionally include a reviewed five-second Gemini Omni clip.
+   ffmpeg. With Gemini Omni enabled, the reel can include two independently
+   reviewed five-second shots of the venue and couple.
    See [rollout and verification](docs/gallery-qa.md#motion-rollout).
    One credit is debited per session. Failed sessions are refunded.
 5. **Delivery**: the gallery is emailed to the couple automatically (or after

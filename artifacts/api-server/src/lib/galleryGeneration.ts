@@ -1,9 +1,6 @@
-import {
-  db,
-  coupleSessionsTable,
-  generatedAssetsTable,
-  type CoupleSession,
-} from "@workspace/db";
+import { parseDirection, type PortraitSettings } from "./direction.js";
+import type { MotionShot } from "./cinematicReel.js";
+import { db, coupleSessionsTable, generatedAssetsTable, type CoupleSession } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { polishGalleryFrame } from "./galleryFrame.js";
 import {
@@ -14,11 +11,7 @@ import {
 } from "./stillImageClient.js";
 import { buildGalleryReel } from "./cinematicReel.js";
 import type { GalleryStyle } from "./galleryStyles.js";
-import {
-  buildSceneKontextPrompt,
-  planGalleryScenes,
-  type WeddingScene,
-} from "./scenePlan.js";
+import { buildSceneKontextPrompt, planGalleryScenes, type WeddingScene } from "./scenePlan.js";
 import { rankVenueReferencesForScene } from "./venueReferenceSelector.js";
 import {
   GalleryJudgeUnavailableError,
@@ -38,15 +31,8 @@ import {
   isAbortOrTimeoutError,
   modelForError,
 } from "./stillImageErrors.js";
-import {
-  recordModelFallback,
-  recordRenderAttempt,
-  type RenderAttemptInput,
-} from "./renderTelemetry.js";
-import {
-  preferredVenueCoveragesForScene,
-  type VenueMediaCoverage,
-} from "./venueMediaCoverage.js";
+import { recordModelFallback, recordRenderAttempt, type RenderAttemptInput } from "./renderTelemetry.js";
+import { preferredVenueCoveragesForScene, type VenueMediaCoverage } from "./venueMediaCoverage.js";
 import type { RenderAttemptOutcome } from "@workspace/db";
 
 const MAX_TOTAL_REFERENCE_IMAGES = 14;
@@ -92,11 +78,7 @@ export interface GalleryRenderDeps {
     params: Parameters<typeof generateCinematicStillWithMetadata>[0],
   ) => Promise<GeneratedStillResult>;
   judgeFrame: (params: JudgeFrameParams) => Promise<GalleryQualityReport | null>;
-  rankVenueReferences: (
-    scene: WeddingScene,
-    refs: ImageRef[],
-    signal?: AbortSignal,
-  ) => Promise<number[]>;
+  rankVenueReferences: (scene: WeddingScene, refs: ImageRef[], signal?: AbortSignal) => Promise<number[]>;
   recordAttempt: (input: RenderAttemptInput) => Promise<void>;
   recordFallback: typeof recordModelFallback;
   primaryModel: () => string;
@@ -129,12 +111,9 @@ export function orderVenueReferenceIndexes(
     if (!rankPosition.has(index)) rankPosition.set(index, position);
   });
   const byRank = (a: number, b: number) =>
-    (rankPosition.get(a) ?? Number.MAX_SAFE_INTEGER) - (rankPosition.get(b) ?? Number.MAX_SAFE_INTEGER) ||
-    a - b;
+    (rankPosition.get(a) ?? Number.MAX_SAFE_INTEGER) - (rankPosition.get(b) ?? Number.MAX_SAFE_INTEGER) || a - b;
   const coverageIndexes = preferredVenueCoveragesForScene(sceneId).flatMap((coverage) =>
-    refs
-      .flatMap((ref, index) => (ref.coverage === coverage ? [index] : []))
-      .sort(byRank),
+    refs.flatMap((ref, index) => (ref.coverage === coverage ? [index] : [])).sort(byRank),
   );
   const ordered = [
     ...coverageIndexes,
@@ -196,6 +175,8 @@ export async function renderGalleryFrameWithQuality(
     scene: WeddingScene;
     style: GalleryStyle;
     sceneIndex: number;
+    settings?: PortraitSettings;
+    wardrobe?: Buffer;
     coupleBuffers: ImageRef[];
     venueBuffers: ImageRef[];
     signal?: AbortSignal;
@@ -211,7 +192,7 @@ export async function renderGalleryFrameWithQuality(
   );
   const coupleRefs = coupleBuffers.slice(0, MAX_COUPLE_REFERENCES);
   const maxAttempts = frameAttempts();
-  const basePrompt = buildSceneKontextPrompt(scene, style);
+  const basePrompt = buildSceneKontextPrompt(scene, style, ctx.settings);
 
   let lastErr: unknown = null;
   let retryGuidance: string | null = null;
@@ -232,6 +213,7 @@ export async function renderGalleryFrameWithQuality(
     try {
       generated = await deps.generateStill({
         prompt: retryGuidance ? `${basePrompt}\n\n${retryGuidance}` : basePrompt,
+        wardrobe: ctx.wardrobe,
         coupleReference: coupleRefs[0]!,
         coupleReferences: coupleRefs,
         venueReference: sceneVenueRef,
@@ -242,10 +224,13 @@ export async function renderGalleryFrameWithQuality(
     } catch (err) {
       if (signal?.aborted) {
         await deps.recordAttempt({
-          sessionId, sceneId: scene.id, attempt,
+          sessionId,
+          sceneId: scene.id,
+          attempt,
           model: modelForError(err) ?? deps.primaryModel(),
           latencyMs: deps.now() - started,
-          outcome: "timeout", errorClass: "session_aborted",
+          outcome: "timeout",
+          errorClass: "session_aborted",
         });
         throw err;
       }
@@ -293,6 +278,8 @@ export async function renderGalleryFrameWithQuality(
     try {
       signal?.throwIfAborted();
       const qualityReport = await deps.judgeFrame({
+        wardrobe: ctx.wardrobe,
+        heightDifferenceCm: ctx.settings?.heightDifferenceCm,
         sessionId,
         scene,
         generated: { buffer: generated.buffer, mimeType: "image/jpeg" },
@@ -302,7 +289,11 @@ export async function renderGalleryFrameWithQuality(
         signal,
       });
       signal?.throwIfAborted();
-      await deps.recordAttempt({ ...renderTelemetry, judgeReport: reportJson(qualityReport), outcome: "accepted" });
+      await deps.recordAttempt({
+        ...renderTelemetry,
+        judgeReport: reportJson(qualityReport),
+        outcome: "accepted",
+      });
       return {
         raw: generated.buffer,
         qualityReport,
@@ -329,7 +320,14 @@ export async function renderGalleryFrameWithQuality(
         // best-scoring one so imperfect input photos degrade the gallery
         // gracefully instead of failing the whole session.
         const score = frameQualityScore(err.report);
-        if (!bestFallback || score > bestFallback.score) {
+        // A high numerical score can never displace a safe candidate with an integrity failure.
+        const eligible = acceptanceFloorFailures(err.report).length === 0;
+        const previousEligible = bestFallback && acceptanceFloorFailures(bestFallback.report).length === 0;
+        if (
+          !bestFallback ||
+          (eligible && !previousEligible) ||
+          (eligible === previousEligible && score > bestFallback.score)
+        ) {
           bestFallback = {
             score,
             raw: generated.buffer,
@@ -342,7 +340,14 @@ export async function renderGalleryFrameWithQuality(
         if (nextGuidance) retryGuidance = nextGuidance;
         lastErr = err;
         logger.warn(
-          { sessionId, sceneId: scene.id, sceneIndex, attempt, maxAttempts, adaptiveRetry: Boolean(nextGuidance) },
+          {
+            sessionId,
+            sceneId: scene.id,
+            sceneIndex,
+            attempt,
+            maxAttempts,
+            adaptiveRetry: Boolean(nextGuidance),
+          },
           "Gallery frame missed the quality targets",
         );
         continue;
@@ -515,6 +520,8 @@ export interface GalleryGenerationContext {
    * order (1-4). Those scenes are not rendered again.
    */
   existingFrames?: Map<number, Buffer>;
+  existingUnjudged?: boolean;
+  deadlineAt?: number;
   /** The venue reviews every gallery before the couple gets it (persisted as a delivery hold). */
   reviewBeforeSend?: boolean | null;
   signal?: AbortSignal;
@@ -525,6 +532,7 @@ export interface SceneOutcome {
   displayOrder: number;
   status: "rendered" | "reused" | "failed";
   judgeStatus?: FrameJudgeStatus;
+  venueReferenceIndexes?: number[];
   attempts?: number;
   model?: string;
   fallbackUsed?: boolean;
@@ -567,7 +575,9 @@ export function primarySceneError(errors: unknown[]): unknown {
 export interface GalleryRunDeps extends GalleryRenderDeps {
   store: GalleryStore;
   polish: (raw: Buffer, sceneIndex: number) => Promise<Buffer>;
-  buildReel: (...args: Parameters<typeof buildGalleryReel>) => Promise<{reel:Buffer;model:string}>;
+  buildReel: (
+    ...args: Parameters<typeof buildGalleryReel>
+  ) => Promise<{ reel: Buffer; model: string; shots?: MotionShot[] }>;
   slots: Semaphore;
 }
 
@@ -583,53 +593,69 @@ export async function processGallerySession(
 ): Promise<GalleryGenerationResult> {
   const { session, style, coupleBuffers, venueBuffers, uploadBuffer, signal } = ctx;
   const sessionId = session.id;
-  const scenes = planGalleryScenes();
+  const settings = {
+    direction: parseDirection(session.reelDirection),
+    heightDifferenceCm: session.heightDifferenceCm,
+  };
+  const scenes = planGalleryScenes(!!settings.direction);
   const existing = ctx.existingFrames ?? new Map<number, Buffer>();
   const polishedSlides: Array<Buffer | null> = scenes.map(() => null);
 
+  const render = async (i: number, wardrobe?: Buffer): Promise<SceneOutcome> => {
+    const scene = scenes[i]!;
+    const displayOrder = i + 1;
+    const kept = existing.get(displayOrder);
+    if (kept) {
+      polishedSlides[i] = kept;
+      return { sceneId: scene.id, displayOrder, status: "reused" };
+    }
+    return deps.slots.run(async () => {
+      logger.info(
+        { sessionId, sceneId: scene.id, sceneIndex: displayOrder, aspectRatio: scene.aspectRatio },
+        "Rendering gallery still",
+      );
+      const result = await renderGalleryFrameWithQuality(
+        { sessionId, scene, style, sceneIndex: i, coupleBuffers, venueBuffers, settings, wardrobe, signal },
+        deps,
+      );
+      signal?.throwIfAborted();
+      const polished = await deps.polish(result.raw, i);
+      const imageKey = await uploadBuffer(polished, "image/jpeg");
+      await deps.store.insertAsset({
+        sessionId,
+        objectKey: imageKey,
+        assetType: "image",
+        displayOrder,
+        generationModel: result.model,
+        generationAttempts: result.attempts,
+        venueReferenceIndexes: result.venueReferenceIndexes,
+        qualityReport: result.qualityReport
+          ? { ...(result.qualityReport as unknown as Record<string, unknown>), judgeStatus: result.judgeStatus }
+          : { judgeStatus: result.judgeStatus },
+      });
+      polishedSlides[i] = polished;
+      return {
+        sceneId: scene.id,
+        displayOrder,
+        status: "rendered",
+        venueReferenceIndexes: result.venueReferenceIndexes,
+        judgeStatus: result.judgeStatus,
+        attempts: result.attempts,
+        model: result.model,
+        fallbackUsed: result.fallbackUsed,
+      };
+    }, signal);
+  };
+  // A fresh, strictly passed full-body view establishes wardrobe continuity.
+  // Wait outside the render semaphore, including on single-slot workers.
+  const wide = settings.direction ? scenes.findIndex((scene) => scene.id === "grand-venue") : -1;
+  const anchor = wide >= 0 ? render(wide) : null;
   const settled = await Promise.allSettled(
-    scenes.map(async (scene, i): Promise<SceneOutcome> => {
-      const displayOrder = i + 1;
-      const kept = existing.get(displayOrder);
-      if (kept) {
-        polishedSlides[i] = kept;
-        return { sceneId: scene.id, displayOrder, status: "reused" };
-      }
-      return deps.slots.run(async () => {
-        logger.info(
-          { sessionId, sceneId: scene.id, sceneIndex: displayOrder, aspectRatio: scene.aspectRatio },
-          "Rendering gallery still",
-        );
-        const result = await renderGalleryFrameWithQuality(
-          { sessionId, scene, style, sceneIndex: i, coupleBuffers, venueBuffers, signal },
-          deps,
-        );
-        signal?.throwIfAborted();
-        const polished = await deps.polish(result.raw, i);
-        const imageKey = await uploadBuffer(polished, "image/jpeg");
-        await deps.store.insertAsset({
-          sessionId,
-          objectKey: imageKey,
-          assetType: "image",
-          displayOrder,
-          generationModel: result.model,
-          generationAttempts: result.attempts,
-          venueReferenceIndexes: result.venueReferenceIndexes,
-          qualityReport: result.qualityReport
-            ? { ...(result.qualityReport as unknown as Record<string, unknown>), judgeStatus: result.judgeStatus }
-            : { judgeStatus: result.judgeStatus },
-        });
-        polishedSlides[i] = polished;
-        return {
-          sceneId: scene.id,
-          displayOrder,
-          status: "rendered",
-          judgeStatus: result.judgeStatus,
-          attempts: result.attempts,
-          model: result.model,
-          fallbackUsed: result.fallbackUsed,
-        };
-      }, signal);
+    scenes.map(async (_, index) => {
+      if (!anchor) return render(index);
+      const result = await anchor;
+      if (index === wide) return result;
+      return render(index, result.judgeStatus === "passed" ? polishedSlides[wide]! : undefined);
     }),
   );
 
@@ -647,21 +673,44 @@ export async function processGallerySession(
   // A reel left over from an earlier run no longer matches the frames; replace it.
   const staleReelKey = await deps.store.deleteAsset(sessionId, "video", 0);
   if (staleReelKey && ctx.deleteObject) {
-    await ctx.deleteObject(staleReelKey).catch((err) =>
-      logger.warn({ err, sessionId, objectKey: staleReelKey }, "Failed to delete stale motion reel"),
-    );
+    await ctx
+      .deleteObject(staleReelKey)
+      .catch((err) =>
+        logger.warn({ err, sessionId, objectKey: staleReelKey }, "Failed to delete stale motion reel"),
+      );
   }
 
   logger.info({ sessionId, venueName: ctx.venueName }, "Building motion reel from gallery stills");
-  const {reel: reelBuffer, model} = await deps.slots.run(() => deps.buildReel(
-    polishedSlides as Buffer[], ctx.venueName, signal, {
-      sessionId, consent: !!session.consentAt,
-      passed: outcomes.map(outcome => outcome.judgeStatus === "passed"),
-      coupleReferences: coupleBuffers, venueReferences: venueBuffers, judgeFrame: deps.judgeFrame,
-    }), signal);
+  const {
+    reel: reelBuffer,
+    model,
+    shots,
+  } = await deps.slots.run(
+    () =>
+      deps.buildReel(polishedSlides as Buffer[], ctx.venueName, signal, {
+        deadlineAt: ctx.deadlineAt,
+        sessionId,
+        consent: !!session.consentAt && !!settings.direction,
+        settings,
+        styleId: style.id,
+        venueReferenceIndexes: outcomes.map((outcome) => outcome.venueReferenceIndexes),
+        passed: outcomes.map((outcome) => outcome.judgeStatus === "passed"),
+        coupleReferences: coupleBuffers,
+        venueReferences: venueBuffers,
+        judgeFrame: deps.judgeFrame,
+      }),
+    signal,
+  );
   signal?.throwIfAborted();
   const reelKey = await uploadBuffer(reelBuffer, "video/mp4");
-  await deps.store.insertAsset({ sessionId, objectKey: reelKey, assetType: "video", displayOrder: 0, generationModel: model });
+  await deps.store.insertAsset({
+    sessionId,
+    objectKey: reelKey,
+    assetType: "video",
+    displayOrder: 0,
+    generationModel: model,
+    qualityReport: shots?.length ? { shots } : null,
+  });
 
   const publicAssets = await deps.store.listAssets(sessionId);
   if (!hasCompletePublicGalleryAssets(publicAssets)) {
@@ -671,7 +720,7 @@ export async function processGallerySession(
   }
 
   const rendered = outcomes.filter((outcome) => outcome.status === "rendered");
-  const needsReview = rendered.some((outcome) => outcome.judgeStatus === "unjudged");
+  const needsReview = !!ctx.existingUnjudged || rendered.some((outcome) => outcome.judgeStatus === "unjudged");
   const readySession = await deps.store.markReady(sessionId, {
     deliveryHoldReason: persistedDeliveryHold({
       kind: ctx.session.kind,
@@ -686,7 +735,9 @@ export async function processGallerySession(
       rendered: rendered.length,
       reused: outcomes.length - rendered.length,
     },
-    readySession ? "Gallery generation complete" : "Gallery finished after the session left processing; not marked ready",
+    readySession
+      ? "Gallery generation complete"
+      : "Gallery finished after the session left processing; not marked ready",
   );
   return {
     readySession,

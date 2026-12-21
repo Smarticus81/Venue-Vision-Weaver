@@ -135,7 +135,8 @@ function checkGalleryQaEvidence(): CheckResult {
         couple?: unknown;
         venue?: unknown;
       };
-      frames?: unknown[];
+      frames?: Array<{ judgeStatus?: string; qualityReport?: Record<string, unknown> }>;
+      motionShots?: Array<{ sceneId?: string; status?: string }>;
       reelPath?: unknown;
       summary?: {
         automatedPass?: unknown;
@@ -175,8 +176,32 @@ function checkGalleryQaEvidence(): CheckResult {
     if (report.models?.image !== "gpt-image-2.6-sunburst") {
       failures.push("primary image model is not gpt-image-2.6-sunburst");
     }
-    if (process.env.GALLERY_VIDEO_MODE === "gemini-omni-1.2-flash" && report.models?.video !== process.env.GALLERY_VIDEO_MODE) {
-      failures.push("QA did not produce a reviewed Gemini Omni clip");
+    if (process.env.GALLERY_VIDEO_MODE === "gemini-omni-1.2-flash") {
+      if (
+        report.models?.video !== process.env.GALLERY_VIDEO_MODE ||
+        report.motionShots?.length !== 2 ||
+        !["grand-venue", "intimate-moment"].every((id) =>
+          report.motionShots?.some((shot) => shot.sceneId === id && shot.status === "accepted"),
+        )
+      ) {
+        failures.push("QA requires a reviewed wide and close-up shot using Gemini Omni");
+      }
+    }
+    if (
+      report.frames?.some(
+        (frame) =>
+          frame.judgeStatus !== "passed" ||
+          ![
+            "pass",
+            "partnerIdentitySeparation",
+            "heightConsistent",
+            "anatomyConsistent",
+            "architectureConsistent",
+            "motionConsistent",
+          ].every((key) => frame.qualityReport?.[key] === true),
+      )
+    ) {
+      failures.push("Each still must pass identity, stature, anatomy and venue checks");
     }
     if (report.models?.qualityGate !== "on") failures.push("quality gate was not enabled");
     if (!numberAtLeast(report.summary?.minLikenessScore, 0.82)) {

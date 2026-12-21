@@ -1098,3 +1098,16 @@ Dusk #191C16, paper #FAF8F0, olive #535C3B, pollen #E6EBAA, chalk #FFFDF6.
 Instrument Serif regular for invitations and headings, Figtree for actions and
 body, small tracked labels. 16px base, 1.25 scale up to fluid 112px display.
 The product mark traces the venue's paired arches. Dreemer Inc is the parent.
+
+## Glimpse Venue · Direct your reel
+
+A couple picks a look, then a camera direction. Signature uses the look as
+the default. The director controls use the existing paper, olive and dark ink
+palette. A two-column radio group fits a phone or a narrow dashboard panel.
+A four-column row appears when there is room. The camera cue, native radio
+and text label all indicate selection. No animation is required to choose.
+
+Photo one appears uncropped beside the optional height selector. The setting
+belongs to that photo and clears when the photo is removed or replaced.
+Tour-day capture and the venue dashboard share the same component and input
+convention. A short note explains the photo fallback before submission.

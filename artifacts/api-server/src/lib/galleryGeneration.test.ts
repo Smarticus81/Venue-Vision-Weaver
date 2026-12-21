@@ -46,6 +46,7 @@ const goodReport: GalleryQualityReport = {
   partnerOneLikenessScore: 0.9,
   partnerTwoLikenessScore: 0.9,
   partnerIdentitySeparation: true,
+  heightConsistent:true, anatomyConsistent:true, architectureConsistent:true, motionConsistent:true,
   venueScore: 0.9,
   compositionScore: 0.9,
   exactlyTwoPartners: true,
@@ -756,7 +757,7 @@ test("images returned before cancellation retain cost evidence without usage tok
       ...attempt, fallbackUsed: attempt.fallbackUsed ?? false,
       inputTokens: attempt.inputTokens ?? null, outputTokens: attempt.outputTokens ?? null,
       latencyMs: attempt.latencyMs ?? null,
-    }], { RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST: "0.25" });
+    }], { RENDER_PRICE_GPT_IMAGE_2_6_SUNBURST: "0.25" });
     assert.equal(cost.billableImages, 1);
     assert.equal(cost.costUsd, 0.25);
     assert.equal(cost.acceptedFrames, 0);
@@ -840,4 +841,58 @@ test("the title card letters the venue name as paths, with no font dependency", 
   const doubled = await sharp((await buildReelTitleCard({ venueName: "Willow & Stone" }, 2))!).metadata();
   assert.deepEqual([doubled.width, doubled.height], [2560, 1440]);
   assert.equal(await buildReelTitleCard({ venueName: "  " }), null);
+});
+
+test("directed sessions keep height tied to photo one and share only a checked wardrobe", async () => {
+  const { store } = memoryStore();
+  const wardrobe = Buffer.concat([Buffer.from("polished:"), stillResult().buffer]);
+  let rendered = 0;
+  let judged = 0;
+  let reel = false;
+  const { deps } = runDeps(store, {
+    slots: new Semaphore(1),
+    generateStill: async (input) => {
+      assert.match(input.prompt, /RIGHT.+15 cm taller/);
+      assert.match(input.prompt, /Never add doors/);
+      assert.deepEqual(input.wardrobe, rendered === 0 ? undefined : wardrobe);
+      if (!rendered++) assert.match(input.prompt, /standing head to toe/);
+      return stillResult();
+    },
+    judgeFrame: async input => {
+      assert.equal(input.heightDifferenceCm, -15);
+      assert.deepEqual(input.wardrobe, judged++ === 0 ? undefined : wardrobe);
+      return goodReport;
+    },
+    buildReel: async (_slides, _name, _signal, review) => {
+      assert.equal(review.consent, true);
+      assert.equal(review.settings?.direction,"candid");
+      assert.equal(review.settings?.heightDifferenceCm,-15);
+      assert.deepEqual(review.passed, [true,true,true,true]);
+      assert.deepEqual(review.venueReferenceIndexes,[[0],[0],[0],[0]]);
+      reel=true;
+      return {reel:Buffer.from("reel"),model:"slideshow"};
+    }
+  });
+  let uploads=0;
+  await processGallerySession({
+    session:{...session, consentAt:new Date(),reelDirection:"candid",heightDifferenceCm:-15},
+    style, coupleBuffers:[ref,ref],venueBuffers:[ref],
+    uploadBuffer:async()=>"/objects/uploads/test-"+(++uploads)
+  },deps);
+  assert.equal(rendered,4);
+  assert.equal(judged,4);
+  assert.ok(reel);
+});
+
+test("a high-scoring invented venue does not displace a safe fallback", async () => {
+  let checks = 0;
+  const { deps } = stubDeps({
+    judgeFrame: async () => {
+      throw qualityError(++checks === 1 ? belowTargetReport : {...goodReport, architectureConsistent:false,pass:false});
+    }
+  });
+  const result = await renderGalleryFrameWithQuality(
+    {sessionId:7,scene,style,sceneIndex:0,coupleBuffers:[ref,ref],venueBuffers:[ref]},deps);
+  assert.equal(result.judgeStatus,"below_target");
+  assert.equal(result.qualityReport?.architectureConsistent,true);
 });

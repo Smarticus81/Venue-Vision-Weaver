@@ -171,6 +171,7 @@ interface ReferenceManifest {
   openAiPrompt: string;
   coupleRefs: Buffer[];
   venueRefs: VenueReferenceInput[];
+  wardrobe?: Buffer;
   labels: string[];
 }
 
@@ -180,18 +181,20 @@ function buildReferenceManifest(params: {
   aspectInstruction: string;
   normalizedCoupleRefs: Buffer[];
   normalizedVenueRefs: VenueReferenceInput[];
+  wardrobe?: Buffer;
 }): ReferenceManifest {
   const limits = referenceLimitsForModel(params.model);
   const coupleRefs = params.normalizedCoupleRefs.slice(0, limits.couple);
   const venueRefs = params.normalizedVenueRefs.slice(
     0,
-    Math.max(1, Math.min(limits.venue, MAX_TOTAL_REFERENCE_IMAGES - coupleRefs.length)),
+    Math.max(
+      1,
+      Math.min(limits.venue, MAX_TOTAL_REFERENCE_IMAGES - coupleRefs.length) - (params.wardrobe ? 1 : 0),
+    ),
   );
   const venueImageIndex = coupleRefs.length + 1;
   const coupleImageLabels = coupleRefs.map((_, i) => `INPUT IMAGE ${i + 1}`).join(", ");
-  const venueImageLabels = venueRefs
-    .map((_, i) => `INPUT IMAGE ${venueImageIndex + i}`)
-    .join(", ");
+  const venueImageLabels = venueRefs.map((_, i) => `INPUT IMAGE ${venueImageIndex + i}`).join(", ");
   const venueCoverageSummary = venueRefs
     .map((ref, i) => {
       const label = venueCoverageLabel(ref.coverage);
@@ -237,18 +240,20 @@ function buildReferenceManifest(params: {
     const inputIndex = venueImageIndex + index;
     const coverage = venueCoverageLabel(ref.coverage);
     const fidelity =
-      index === 0
-        ? "SCENE ANCHOR"
-        : index < 6
-          ? "HIGH-FIDELITY CONTEXT REFERENCE"
-          : "BROAD CONTEXT REFERENCE";
+      index === 0 ? "SCENE ANCHOR" : index < 6 ? "HIGH-FIDELITY CONTEXT REFERENCE" : "BROAD CONTEXT REFERENCE";
     labels.push(
       `INPUT IMAGE ${inputIndex}: VENUE ${fidelity} ${index + 1}${coverage ? ` (${coverage})` : ""}. ` +
         "Use this to preserve the real venue's architecture, layout, materials, decor, windows, fixtures, scale, and lighting.",
     );
   });
 
+  if (params.wardrobe) {
+    labels.push(
+      `INPUT IMAGE ${labels.length + 1}: WARDROBE ONLY. This is a checked generated wide shot. Match each partner's exact attire, fabric, neckline, accessories, bouquet and hairstyle. Never copy facial features, body proportions, framing or venue geometry from this shot. Original photos govern identity, stature and location.`,
+    );
+  }
   return {
+    wardrobe: params.wardrobe,
     fullPrompt: `${promptBody}${outputLine}`,
     openAiPrompt:
       `${promptBody}` +
@@ -273,12 +278,14 @@ function openAiReferences(manifest: ReferenceManifest): OpenAiReferenceImage[] {
       buffer: ref.buffer,
       filename: `input-${coupleCount + index + 1}-venue.jpg`,
     })),
+    ...(manifest.wardrobe ? [{ buffer: manifest.wardrobe, filename: "wardrobe.jpg" }] : []),
   ];
 }
 
 /** Gemini transport payload: a text label before each inline image. */
 function geminiImageParts(manifest: ReferenceManifest): ImagePart[] {
   const buffers = [...manifest.coupleRefs, ...manifest.venueRefs.map((ref) => ref.buffer)];
+  if (manifest.wardrobe) buffers.push(manifest.wardrobe);
   return buffers.flatMap((buffer, index) => [
     { text: manifest.labels[index]! },
     { inlineData: { mimeType: "image/jpeg", data: buffer.toString("base64") } },
@@ -640,6 +647,7 @@ export async function generateCinematicStillWithMetadata(params: {
   coupleReference: { buffer: Buffer; mimeType: string };
   coupleReferences?: { buffer: Buffer; mimeType: string }[];
   venueReference: { buffer: Buffer; mimeType: string; coverage?: VenueMediaCoverage | null };
+  wardrobe?: Buffer;
   venueReferences?: { buffer: Buffer; mimeType: string; coverage?: VenueMediaCoverage | null }[];
   aspectRatio: StillAspectRatio;
   signal?: AbortSignal;
@@ -713,6 +721,7 @@ export async function generateCinematicStillWithMetadata(params: {
       aspectInstruction,
       normalizedCoupleRefs,
       normalizedVenueRefs,
+      wardrobe: params.wardrobe,
     });
 
     const apiKey = isOpenAiImageModel(model) ? openAiKey : googleKey;
@@ -732,7 +741,12 @@ export async function generateCinematicStillWithMetadata(params: {
     }
 
     try {
-      let rendered: { buffer: Buffer; size: string | null; quality: string | null; usage: GeneratedStillResult["usage"] };
+      let rendered: {
+        buffer: Buffer;
+        size: string | null;
+        quality: string | null;
+        usage: GeneratedStillResult["usage"];
+      };
       if (isOpenAiImageModel(model)) {
         logger.info(
           {
@@ -753,7 +767,12 @@ export async function generateCinematicStillWithMetadata(params: {
           images: openAiReferences(manifest),
           signal,
         });
-        rendered = { buffer: result.buffer, size: result.size, quality: result.quality, usage: result.usage ?? null };
+        rendered = {
+          buffer: result.buffer,
+          size: result.size,
+          quality: result.quality,
+          usage: result.usage ?? null,
+        };
       } else {
         logger.info(
           {

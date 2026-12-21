@@ -4,19 +4,18 @@ import path from "node:path";
 import { VIDEO_MODEL, interactionBody, interactionOptions, readInteraction } from "./geminiInteractions.js";
 import { assertUsableMotionReel, buildKenBurnsSlideshow, runFfmpeg } from "./motionReel.js";
 import { planGalleryScenes } from "./scenePlan.js";
-import type { JudgeFrameParams, GalleryQualityReport } from "./galleryQuality.js";
+import sharp from "sharp";
+import { motionPrompt, shotPlan, type PortraitSettings } from "./direction.js";
+import { thresholdFailures, type JudgeFrameParams, type GalleryQualityReport } from "./galleryQuality.js";
 import { logger } from "./logger.js";
 
-const MAX_RESPONSE = 16 * 1024 * 1024;
-const PROMPT = [
-  "Use this exact wedding photograph as the opening frame of a continuous five-second shot.",
-  "Very slow stable dolly forward. The two adults keep their hands still and faces visible,",
-  "smile gently, and breathe naturally. A faint breeze moves the fabric.",
-  "Preserve both identities, expressions, clothing, architecture, lighting, scale and framing.",
-  "No other people, added objects, dialogue, text, scene changes or cuts.",
-].join(" ");
-
-export async function requestMotion(image: Buffer, apiKey: string, signal: AbortSignal) {
+const MAX_RESPONSE = 24 * 1024 * 1024;
+export async function requestMotion(
+  image: Buffer,
+  apiKey: string,
+  signal: AbortSignal,
+  prompt = motionPrompt({}, "cinematic-editorial", "grand-venue"),
+) {
   signal.throwIfAborted();
   const base = (process.env.GEMINI_API_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta").replace(
     /\/$/,
@@ -24,8 +23,8 @@ export async function requestMotion(image: Buffer, apiKey: string, signal: Abort
   );
   const body = interactionBody(
     VIDEO_MODEL,
-    [{ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } }, { text: PROMPT }],
-    { type: "video", aspect_ratio: "16:9", resolution: "720p", duration: "5s" },
+    [{ inlineData: { mimeType: "image/jpeg", data: image.toString("base64") } }, { text: prompt }],
+    { type: "video", aspect_ratio: "16:9", resolution: "1080p", duration: "5s" },
   );
   const response = await fetch(`${base}/interactions`, interactionOptions(apiKey, signal, body));
   if (!response.ok || !response.body || Number(response.headers.get("content-length")) > MAX_RESPONSE) {
@@ -57,7 +56,7 @@ export async function requestMotion(image: Buffer, apiKey: string, signal: Abort
 }
 
 /** Decode locally, strip audio/metadata, and match the reel timebase and pixel format.
- * The two required samples also reject truncated or undecodable video. */
+ * The six required samples also reject truncated or undecodable video. */
 export async function normalizeMotion(clip: Buffer, signal: AbortSignal) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "glimpse-"));
   const input = path.join(dir, "raw.mp4");
@@ -84,7 +83,8 @@ export async function normalizeMotion(clip: Buffer, signal: AbortSignal) {
         "-map_metadata",
         "-1",
         "-vf",
-        "fps=30,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1",
+        // Only downsample. The final crop fails closed for undersized or wrong-aspect responses.
+        "fps=30,scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:out_range=tv,crop=1920:1080,setsar=1",
         "-c:v",
         "libx264",
         "-threads",
@@ -95,20 +95,44 @@ export async function normalizeMotion(clip: Buffer, signal: AbortSignal) {
         "17",
         "-pix_fmt",
         "yuv420p",
+        "-color_range",
+        "tv",
         output,
       ],
       { signal, timeoutMs: 30000 },
     );
     const buffer = await readFile(output);
     assertUsableMotionReel(buffer);
-    const samples: Buffer[] = [];
-    for (const second of ["2", "4.5"]) {
-      const frame = path.join(dir, `frame-${second}.jpg`);
-      await runFfmpeg(["-ss", second, "-i", output, "-frames:v", "1", "-q:v", "2", frame], {
-        signal,
-        timeoutMs: 10000,
-      });
-      samples.push(await readFile(frame));
+    // Check both boundaries and the interior of the actual normalized clip.
+    const positions = [0, 30, 60, 90, 120, 148];
+    const select = positions.map((frame) => "eq(n," + frame + ")").join("+");
+    await runFfmpeg(
+      [
+        "-nostdin",
+        "-xerror",
+        "-i",
+        output,
+        "-vf",
+        "select='" + select + "'",
+        "-fps_mode",
+        "vfr",
+        "-frames:v",
+        String(positions.length),
+        "-q:v",
+        "2",
+        path.join(dir, "%d.jpg"),
+      ],
+      { signal, timeoutMs: 15000 },
+    );
+    const samples = await Promise.all(positions.map((_, i) => readFile(path.join(dir, String(i + 1) + ".jpg"))));
+    const thumbnails = await Promise.all(
+      samples.map((sample) => sharp(sample).resize(96, 54).greyscale().raw().toBuffer()),
+    );
+    // A frozen provider response can contain compression noise. Require visible change.
+    if (
+      !thumbnails.slice(1).some((frame) => frame.some((value, i) => Math.abs(value - thumbnails[0]![i]!) > 8))
+    ) {
+      throw new Error("Frozen motion clip");
     }
     return { buffer, samples };
   } finally {
@@ -117,14 +141,22 @@ export async function normalizeMotion(clip: Buffer, signal: AbortSignal) {
 }
 
 type Review = {
+  deadlineAt?: number;
   sessionId: number;
   consent: boolean;
   passed: boolean[];
+  settings?: PortraitSettings;
+  styleId?: string;
+  venueReferenceIndexes?: (number[] | undefined)[];
   coupleReferences: JudgeFrameParams["coupleReferences"];
   venueReferences: JudgeFrameParams["venueReferences"];
   judgeFrame: (params: JudgeFrameParams) => Promise<GalleryQualityReport | null>;
 };
 
+export type MotionShot = {
+  sceneId: string;
+  status: "skipped" | "request" | "decode" | "review" | "timeout" | "encode" | "accepted";
+};
 export async function buildGalleryReel(
   slides: Buffer[],
   venueName: string | null | undefined,
@@ -133,53 +165,83 @@ export async function buildGalleryReel(
 ) {
   signal?.throwIfAborted();
   const apiKey = (process.env.GOOGLE_AI_API_KEY ?? process.env.GEMINI_API_KEY)?.trim();
-  const scenes = planGalleryScenes();
-  const index = scenes.findIndex((scene) => scene.id === "grand-venue" && scene.aspectRatio === "16:9");
-  const scene = scenes[index];
-  const image = slides[index];
-  // Only a newly accepted, strictly judged wide still may be sent. An old
-  // retry without an attached judgement, for example, gets the local reel.
-  if (
-    process.env.GALLERY_VIDEO_MODE === VIDEO_MODEL &&
-    review.consent &&
-    apiKey &&
-    scene &&
-    image &&
-    review.passed[index]
-  ) {
-    const timeout = AbortSignal.timeout(150_000);
-    const budget = signal ? AbortSignal.any([timeout, signal]) : timeout;
-    let phase = "request";
-    try {
-      const clip = await requestMotion(image, apiKey, budget);
-      phase = "decode";
-      const { buffer, samples } = await normalizeMotion(clip, budget);
-      phase = "review";
-      for (const sample of samples) {
+  const camera = review.settings?.direction
+    ? shotPlan(review.settings, review.styleId ?? "cinematic-editorial", "grand-venue").direction
+    : undefined;
+  const shots: MotionShot[] = [];
+  const motion = new Map<number, Buffer>();
+  if (process.env.GALLERY_VIDEO_MODE === VIDEO_MODEL && review.consent && apiKey && review.settings?.direction) {
+    const scenes = planGalleryScenes(true);
+    // One video at a time per worker slot. Do not retry a paid request on rejection.
+    // Reserve a minute for local encoding, upload and the delivery transition.
+    const stopAt = Math.min(Date.now() + 240_000, (review.deadlineAt ?? Infinity) - 60_000);
+    const total = AbortSignal.timeout(Math.max(0, stopAt - Date.now()));
+    for (const sceneId of ["grand-venue", "intimate-moment"]) {
+      signal?.throwIfAborted();
+      const index = scenes.findIndex((s) => s.id === sceneId && s.aspectRatio === "16:9");
+      const scene = scenes[index];
+      const image = slides[index];
+      const shot: MotionShot = { sceneId, status: "skipped" };
+      shots.push(shot);
+      if (!scene || !image || !review.passed[index] || total.aborted) continue;
+      if (stopAt - Date.now() < 45_000) {
+        shot.status = "timeout";
+        continue;
+      }
+      const timeout = AbortSignal.timeout(150_000);
+      const budget = AbortSignal.any(signal ? [timeout, total, signal] : [timeout, total]);
+      try {
+        shot.status = "request";
+        const clip = await requestMotion(
+          image,
+          apiKey,
+          budget,
+          motionPrompt(review.settings, review.styleId ?? "cinematic-editorial", sceneId),
+        );
+        shot.status = "decode";
+        const { buffer, samples } = await normalizeMotion(clip, budget);
         budget.throwIfAborted();
+        shot.status = "review";
         const result = await review.judgeFrame({
           sessionId: review.sessionId,
           scene,
           signal: budget,
-          generated: { buffer: sample, mimeType: "image/jpeg" },
+          generated: { buffer: image, mimeType: "image/jpeg" },
           generatedModel: VIDEO_MODEL,
+          motionFrames: samples,
+          heightDifferenceCm: review.settings.heightDifferenceCm,
           coupleReferences: review.coupleReferences,
-          venueReferences: review.venueReferences,
+          venueReferences:
+            review.venueReferenceIndexes?.[index]?.map((i) => review.venueReferences[i]!) ??
+            review.venueReferences,
         });
-        if (!result?.pass) throw new Error("Motion review failed");
+        budget.throwIfAborted();
+        if (!result?.pass || thresholdFailures(result).length) throw new Error("Motion review failed");
+        motion.set(index, buffer);
+        shot.status = "accepted";
+      } catch {
+        signal?.throwIfAborted();
+        if (budget.aborted) shot.status = "timeout";
+        logger.warn(
+          { sessionId: review.sessionId, model: VIDEO_MODEL, ...shot },
+          "Replacing one motion shot with its approved still",
+        );
       }
-      budget.throwIfAborted();
-      phase = "encode";
-      const reel = await buildKenBurnsSlideshow(slides, 4, { venueName }, signal, { index, buffer });
-      return { reel, model: VIDEO_MODEL };
-    } catch {
-      signal?.throwIfAborted();
-      // Don't log provider response bodies, user images or judge inputs.
-      logger.warn(
-        { sessionId: review.sessionId, model: VIDEO_MODEL, phase, timedOut: timeout.aborted },
-        "Using the local reel after a motion generation failure",
-      );
     }
   }
-  return { reel: await buildKenBurnsSlideshow(slides, 4, { venueName }, signal), model: "slideshow" };
+  if (motion.size) {
+    try {
+      const reel = await buildKenBurnsSlideshow(slides, 2, { venueName }, signal, motion, camera);
+      return { reel, model: VIDEO_MODEL, shots };
+    } catch {
+      signal?.throwIfAborted();
+      for (const shot of shots) if (shot.status === "accepted") shot.status = "encode";
+      logger.warn({ sessionId: review.sessionId }, "Using local reel after a motion encoding failure");
+    }
+  }
+  return {
+    reel: await buildKenBurnsSlideshow(slides, camera ? 3 : 4, { venueName }, signal, undefined, camera),
+    model: "slideshow",
+    shots,
+  };
 }

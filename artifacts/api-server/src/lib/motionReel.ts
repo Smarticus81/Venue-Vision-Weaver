@@ -12,6 +12,8 @@ import {
   ivory,
 } from "@workspace/brand";
 import { logger } from "./logger.js";
+import type { Direction } from "./direction.js";
+type Camera = Exclude<Direction, "signature">;
 
 const REEL_WIDTH = 1280;
 const REEL_HEIGHT = 720;
@@ -421,15 +423,28 @@ export async function composeReelFrame(
  * (the recursive form stalled at its cap mid-clip) between 1 and
  * REEL_MAX_ZOOM, centred.
  */
-export function kenBurnsFilter(frames: number, zoomIn: boolean): string {
+export function kenBurnsFilter(frames: number, zoomIn: boolean, camera?: Camera): string {
   const superWidth = REEL_WIDTH * REEL_SUPERSAMPLE;
   const superHeight = REEL_HEIGHT * REEL_SUPERSAMPLE;
   const span = (REEL_MAX_ZOOM - 1).toFixed(3);
   const last = Math.max(1, frames - 1);
-  const zoomExpr = zoomIn ? `1+${span}*on/${last}` : `${REEL_MAX_ZOOM}-${span}*on/${last}`;
+  let zoomExpr = zoomIn ? `1+${span}*on/${last}` : `${REEL_MAX_ZOOM}-${span}*on/${last}`;
+  let x = "iw/2-(iw/zoom/2)";
+  if (camera) {
+    // Ease into each move. Limit the maximum crop so the couple stays in frame.
+    const travel = `(0.5-0.5*cos(PI*on/${last}))`;
+    const amount = camera === "quiet" ? 0.02 : 0.045;
+    zoomExpr = zoomIn ? `1+${amount}*${travel}` : `1+${amount}*(1-${travel})`;
+    if (camera === "sweeping") {
+      zoomExpr = "1.045";
+      x = `(iw-iw/zoom)*${zoomIn ? travel : `(1-${travel})`}`;
+    } else if (camera === "candid") {
+      x = `(iw-iw/zoom)*(0.5+0.24*sin(PI*on/${last}))`;
+    }
+  }
   return (
     `scale=${superWidth}:${superHeight},setsar=1,` +
-    `zoompan=z='${zoomExpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${REEL_WIDTH}x${REEL_HEIGHT}:fps=${REEL_FPS},` +
+    `zoompan=z='${zoomExpr}':x='${x}':y='ih/2-(ih/zoom/2)':d=${frames}:s=${camera ? "1920x1080" : `${REEL_WIDTH}x${REEL_HEIGHT}`}:fps=${REEL_FPS},` +
     // Sharp supplies full-range JPEGs. Convert the actual samples as well as
     // tagging the encoder; -pix_fmt alone can retain a full-range H.264 flag.
     "scale=in_range=pc:out_range=tv,format=yuv420p"
@@ -463,7 +478,7 @@ async function concatClips(clips: Buffer[], signal?: AbortSignal): Promise<Buffe
         "0",
         "-i",
         listPath,
-        // Every clip comes from renderKenBurnsClip with identical dimensions,
+        // All normalized shots and local clips have identical dimensions,
         // codec, pixel format and time base. Remux without a second lossy pass.
         "-c:v",
         "copy",
@@ -490,28 +505,42 @@ export async function buildKenBurnsSlideshow(
   secondsPerSlide = 4,
   branding: MotionReelBrandingOptions = {},
   signal?: AbortSignal,
-  motion?: {index:number;buffer:Buffer},
+  motion?: ReadonlyMap<number, Buffer>,
+  camera?: Camera,
 ): Promise<Buffer> {
   if (slides.length === 0) throw new Error("buildKenBurnsSlideshow: no slides provided");
 
   const clipBuffers: Buffer[] = [];
   const clipPaths: string[] = [];
   const titleCard = await buildReelTitleCard(branding, REEL_SUPERSAMPLE);
-  const reelSlides = titleCard ? [titleCard, ...slides] : slides;
+  // Start on location, then alternate portrait and close-up. Keep the venue credit for the end.
+  const hd = !!camera;
+  const order = hd && slides.length === 4 ? [2, 0, 1, 3] : slides.map((_, index) => index);
+  if (titleCard && hd) order.push(-1);
+  else if (titleCard) order.unshift(-1);
   let letterboxed = 0;
 
   try {
-    for (let i = 0; i < reelSlides.length; i++) {
+    for (let i = 0; i < order.length; i++) {
       signal?.throwIfAborted();
-      if (motion && i === motion.index + (titleCard ? 1 : 0)) {
-        clipBuffers.push(motion.buffer);
+      const index = order[i]!;
+      const clip = motion?.get(index);
+      if (clip) {
+        clipBuffers.push(clip);
         continue;
       }
-      const frame = await composeReelFrame(reelSlides[i]!);
+      const frame = await composeReelFrame(index === -1 ? titleCard! : slides[index]!);
       if (frame.letterboxed) letterboxed += 1;
       const clipPath = await tmpFile(`-clip-${i}.mp4`);
       clipPaths.push(clipPath);
-      await renderKenBurnsClip(frame.buffer, secondsPerSlide, i % 2 === 0, clipPath, signal);
+      await renderKenBurnsClip(
+        frame.buffer,
+        secondsPerSlide,
+        i % 2 === 0,
+        clipPath,
+        signal,
+        index === -1 && hd ? "quiet" : camera,
+      );
       clipBuffers.push(await fs.readFile(clipPath));
     }
 
@@ -538,6 +567,7 @@ async function renderKenBurnsClip(
   zoomIn: boolean,
   outPath: string,
   signal?: AbortSignal,
+  camera?: Camera,
 ): Promise<void> {
   const frames = Math.round(secondsPerSlide * REEL_FPS);
   const imgPath = await tmpFile(".jpg");
@@ -549,7 +579,7 @@ async function renderKenBurnsClip(
         "-i",
         imgPath,
         "-vf",
-        kenBurnsFilter(frames, zoomIn),
+        kenBurnsFilter(frames, zoomIn, camera),
         "-frames:v",
         String(frames),
         "-an",
@@ -558,7 +588,9 @@ async function renderKenBurnsClip(
         "-preset",
         "veryfast",
         "-crf",
-        "23",
+        camera ? "17" : "23",
+        "-threads",
+        "2",
         "-pix_fmt",
         "yuv420p",
         "-color_range",

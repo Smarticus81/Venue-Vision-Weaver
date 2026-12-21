@@ -1,3 +1,4 @@
+import { ReelControls, type ReelSettings } from "@/components/ReelControls";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import {
@@ -46,7 +47,7 @@ const UPLOAD_JPEG_QUALITY = 0.88;
 const UPLOAD_TOKEN_REFRESH_MS = 15 * 60 * 1000;
 const COUPLE_REFERENCE_ROLES = ["Together", "Partner A", "Partner B"] as const;
 const COUPLE_REFERENCE_GUIDANCE = [
-  "Both faces visible",
+  "Stand side by side, head to toe, on level ground",
   "Face forward, close up",
   "Face forward, close up",
 ] as const;
@@ -350,6 +351,7 @@ export default function CouplePage() {
   slotsRef.current = slots;
   const [draft, setDraft] = useState<CoupleDraft>(EMPTY_COUPLE_DRAFT);
   const [restoredDraft, setRestoredDraft] = useState(false);
+  const [reel, setReel] = useState<ReelSettings>({ reelDirection: "signature" });
   const [consent, setConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
@@ -499,6 +501,7 @@ export default function CouplePage() {
           }
         }),
       );
+      if (targets.includes(0)) setReel((r) => ({ reelDirection: r.reelDirection }));
       setConsent(false);
       setRestoredDraft(false);
     },
@@ -589,6 +592,7 @@ export default function CouplePage() {
         data: {
           couplePhotoKeys: keys,
           styleId: draft.styleId ?? undefined,
+          ...reel,
           coupleName: draft.coupleName.trim() || undefined,
           coupleEmail: email,
           weddingMonth: draft.weddingMonth || undefined,
@@ -684,16 +688,20 @@ export default function CouplePage() {
       <div className="cp-step" key={step}>
         {step === 2 && (
           <section className="cp-welcome">
-          <VenuePhoto venue={venue} />
-          <PhotoStep
-            venue={venue}
-            retentionDays={config.retentionDays}
-            slots={slots}
-            restoredDraft={restoredDraft}
-            onAdd={placePhotos}
-            onRemove={(index) => { setConsent(false); updateSlot(index, null); }}
-            onNext={() => goToStep(3)}
-          />
+            <VenuePhoto venue={venue} />
+            <PhotoStep
+              venue={venue}
+              retentionDays={config.retentionDays}
+              slots={slots}
+              restoredDraft={restoredDraft}
+              onAdd={placePhotos}
+              onRemove={(index) => {
+                setConsent(false);
+                if (index === 0) setReel((r) => ({ reelDirection: r.reelDirection }));
+                updateSlot(index, null);
+              }}
+              onNext={() => goToStep(3)}
+            />
           </section>
         )}
         {step === 3 && (
@@ -705,6 +713,14 @@ export default function CouplePage() {
             onRetryStyles={() => void stylesQuery.refetch()}
             draft={draft}
             onDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+            controls={
+              <ReelControls
+                value={reel}
+                onChange={setReel}
+                together={slots[0]?.previewUrl}
+                disabled={submitting}
+              />
+            }
             consent={consent}
             onConsent={setConsent}
             filledCount={filledCount}
@@ -967,6 +983,7 @@ function DetailsStep({
   onRetryStyles,
   draft,
   onDraft,
+  controls,
   consent,
   onConsent,
   filledCount,
@@ -985,6 +1002,7 @@ function DetailsStep({
   onRetryStyles: () => void;
   draft: CoupleDraft;
   onDraft: (patch: Partial<CoupleDraft>) => void;
+  controls: React.ReactNode;
   consent: boolean;
   onConsent: (value: boolean) => void;
   filledCount: number;
@@ -1029,7 +1047,9 @@ function DetailsStep({
           </div>
         ) : styles.length === 0 ? (
           <div role="status" className="cp-note">
-            {stylesError ? "Looks couldn't load. Your photos are still here." : "No looks are available right now."}{" "}
+            {stylesError
+              ? "Looks couldn't load. Your photos are still here."
+              : "No looks are available right now."}{" "}
             <button type="button" className="cp-textbutton" onClick={onRetryStyles}>
               Try again
             </button>
@@ -1076,6 +1096,7 @@ function DetailsStep({
         </p>
       </fieldset>
 
+      {controls}
       <form
         className="cp-form"
         noValidate
@@ -1108,51 +1129,50 @@ function DetailsStep({
         </div>
 
         <details className="gv-extra" open={extrasOpen} onToggle={(e) => setExtrasOpen(e.currentTarget.open)}>
-        <summary>Names &amp; wedding month (optional)</summary>
-        <div className="cp-field-row">
-          <div className="cp-field">
-            <label htmlFor="couple-name" className="cp-label">
-              Your names <span className="cp-optional">optional</span>
-            </label>
-            <input
-              id="couple-name"
-              type="text"
-              autoComplete="off"
-              maxLength={80}
-              placeholder="e.g. Ana & Sam"
-              value={draft.coupleName}
-              onChange={(e) => onDraft({ coupleName: e.target.value })}
-              disabled={submitting}
-              data-testid="style-couple-name"
-            />
+          <summary>Names &amp; wedding month (optional)</summary>
+          <div className="cp-field-row">
+            <div className="cp-field">
+              <label htmlFor="couple-name" className="cp-label">
+                Your names <span className="cp-optional">optional</span>
+              </label>
+              <input
+                id="couple-name"
+                type="text"
+                autoComplete="off"
+                maxLength={80}
+                placeholder="e.g. Ana & Sam"
+                value={draft.coupleName}
+                onChange={(e) => onDraft({ coupleName: e.target.value })}
+                disabled={submitting}
+                data-testid="style-couple-name"
+              />
+            </div>
+            <div className="cp-field">
+              <label htmlFor="wedding-month" className="cp-label">
+                When are you thinking? <span className="cp-optional">optional</span>
+              </label>
+              <select
+                id="wedding-month"
+                value={draft.weddingMonth}
+                onChange={(e) => onDraft({ weddingMonth: e.target.value })}
+                disabled={submitting}
+                aria-describedby="wedding-month-help"
+                data-testid="wedding-month"
+              >
+                <option value="">Not sure yet</option>
+                {months.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <p id="wedding-month-help" className="cp-help">
+                {monthLabel
+                  ? `When you check your date, ${venue.name} sees ${monthLabel}.`
+                  : `Shared with ${venue.name} when you check your date.`}
+              </p>
+            </div>
           </div>
-          <div className="cp-field">
-            <label htmlFor="wedding-month" className="cp-label">
-              When are you thinking? <span className="cp-optional">optional</span>
-            </label>
-            <select
-              id="wedding-month"
-              value={draft.weddingMonth}
-              onChange={(e) => onDraft({ weddingMonth: e.target.value })}
-              disabled={submitting}
-              aria-describedby="wedding-month-help"
-              data-testid="wedding-month"
-            >
-              <option value="">Not sure yet</option>
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <p id="wedding-month-help" className="cp-help">
-              {monthLabel
-                ? `When you check your date, ${venue.name} sees ${monthLabel}.`
-                : `Shared with ${venue.name} when you check your date.`}
-            </p>
-          </div>
-        </div>
-
         </details>
         <label className="cp-consent" data-checked={consent}>
           <input
@@ -1164,14 +1184,18 @@ function DetailsStep({
             data-testid="couple-consent"
           />
           <span>
-            <strong>We both agree.</strong> We're both in these photos, and we're both happy for them to be used to
-            make AI images and a video of us at {venue.name}. They're used for this gallery only.{" "}
+            <strong>We both agree.</strong> We're both in these photos, and we're both happy for them to be used
+            to make AI images and a video of us at {venue.name}. They're used for this gallery only.{" "}
             <Link href="/privacy">Details</Link>
           </span>
         </label>
 
         {venue.turnstileSiteKey ? (
-          <TurnstileCheck siteKey={venue.turnstileSiteKey} resetSignal={turnstileReset} onToken={onTurnstileToken} />
+          <TurnstileCheck
+            siteKey={venue.turnstileSiteKey}
+            resetSignal={turnstileReset}
+            onToken={onTurnstileToken}
+          />
         ) : null}
 
         <p className="cp-help">We’ll email your private gallery link when it’s ready.</p>
@@ -1188,7 +1212,13 @@ function DetailsStep({
           </p>
         ) : null}
         <div className="cp-actions">
-          <Button type="button" variant="ghost" onClick={onBack} disabled={submitting} data-testid="style-back-button">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBack}
+            disabled={submitting}
+            data-testid="style-back-button"
+          >
             <ArrowLeft /> Back
           </Button>
           <Button
