@@ -6,25 +6,14 @@ import { existsSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import {
-  ICON_BODY_PATH,
-  ICON_LINE_PATHS,
-  ICON_LINE_STROKE,
-  ICON_SPARK_PATHS,
-  ICON_SPARK_STROKE,
-  LOCKUP_GAP,
-  LOCKUP_HEIGHT,
-  LOCKUP_ICON_OFFSET_Y,
-  LOCKUP_ICON_SCALE,
-  LOCKUP_ICON_WIDTH,
-  LOCKUP_WIDTH,
-  WORDMARK_PATHS,
-  WORDMARK_STROKE,
-  coral,
+  VENUE_ARCH,
   font,
   ink,
   ivory,
 } from "@workspace/brand";
 import { logger } from "./logger.js";
+import type { Direction } from "./direction.js";
+type Camera = Exclude<Direction, "signature">;
 
 const REEL_WIDTH = 1280;
 const REEL_HEIGHT = 720;
@@ -206,34 +195,7 @@ export function layoutVenueTitle(
 }
 
 /** Width of the Dreemer lockup on the title card, in output pixels. */
-const TITLE_LOCKUP_WIDTH = 420;
-
-/**
- * The lockup drawn from the brand geometry (no font needed), scaled to
- * TITLE_LOCKUP_WIDTH and centred horizontally with its top edge at `top`.
- */
-function reelLockupSvg(top: number): string {
-  const scale = TITLE_LOCKUP_WIDTH / LOCKUP_WIDTH;
-  const left = (REEL_WIDTH - TITLE_LOCKUP_WIDTH) / 2;
-  const wordX = LOCKUP_ICON_WIDTH + LOCKUP_GAP;
-  return `<g transform="translate(${left} ${top}) scale(${scale})">
-        <g transform="translate(0 ${LOCKUP_ICON_OFFSET_Y}) scale(${LOCKUP_ICON_SCALE})">
-          <path d="${ICON_BODY_PATH}" fill="${coral[500]}"/>
-          <g fill="none" stroke="${coral[400]}" stroke-width="${ICON_LINE_STROKE}" stroke-linecap="round">
-            ${ICON_LINE_PATHS.map((d) => `<path d="${d}"/>`).join("\n            ")}
-          </g>
-          <g fill="none" stroke="${coral[400]}" stroke-width="${ICON_SPARK_STROKE}" stroke-linecap="round">
-            ${ICON_SPARK_PATHS.map((d) => `<path d="${d}"/>`).join("\n            ")}
-          </g>
-        </g>
-        <g transform="translate(${wordX} 0)" fill="none" stroke="${ivory[100]}" stroke-width="${WORDMARK_STROKE}" stroke-linejoin="round">
-          ${WORDMARK_PATHS.map((d) => `<path d="${d}"/>`).join("\n          ")}
-        </g>
-      </g>`;
-}
-
-/**
- * Branded opening card: the Dreemer lockup, "CREATED FOR" and the venue
+/** The Glimpse Venue lockup and venue
  * name, all drawn as paths. `scale` renders the same 1280x720 layout at a
  * multiple of that size (the reel uses its supersampled size).
  */
@@ -245,8 +207,8 @@ export async function buildReelTitleCard(
   if (!venueName) return null;
 
   const trimmedName = venueName.slice(0, 90);
-  const lockupTop = 220;
-  const lockupHeight = LOCKUP_HEIGHT * (TITLE_LOCKUP_WIDTH / LOCKUP_WIDTH);
+  const lockupTop = 174;
+  const lockupHeight = 108;
   const createdForTop = Math.round(lockupTop + lockupHeight + 84);
   const strokeName = strokeTextFor(trimmedName);
   // Names in scripts the stroke alphabet cannot draw keep the text element
@@ -284,15 +246,16 @@ export async function buildReelTitleCard(
           <stop offset="100%" stop-color="${ink[800]}"/>
         </linearGradient>
         <radialGradient id="glow" cx="50%" cy="40%" r="58%">
-          <stop offset="0%" stop-color="${coral[500]}" stop-opacity="0.16"/>
-          <stop offset="55%" stop-color="${coral[500]}" stop-opacity="0.05"/>
-          <stop offset="100%" stop-color="${coral[500]}" stop-opacity="0"/>
+          <stop offset="0%" stop-color="#E6EBAA" stop-opacity="0.16"/>
+          <stop offset="55%" stop-color="#E6EBAA" stop-opacity="0.05"/>
+          <stop offset="100%" stop-color="#E6EBAA" stop-opacity="0"/>
         </radialGradient>
       </defs>
       <rect width="100%" height="100%" fill="url(#bg)"/>
       <rect width="100%" height="100%" fill="url(#glow)"/>
-      ${reelLockupSvg(lockupTop)}
-      ${strokeTextSvg({ text: "CREATED FOR", centerX: REEL_WIDTH / 2, top: createdForTop, capHeight: 15, color: ink[300], strokeUnits: 11 })}
+      <path d="${VENUE_ARCH}" transform="translate(610 ${lockupTop}) scale(1.5)" stroke="#E6EBAA" stroke-width="1.8" fill="none"/>
+      ${strokeTextSvg({ text: "GLIMPSE VENUE", centerX: REEL_WIDTH / 2, top: lockupTop+82, capHeight: 26, color: ivory[100], strokeUnits: 8 })}
+      ${strokeTextSvg({ text: "AI PREVIEW AT", centerX: REEL_WIDTH / 2, top: createdForTop, capHeight: 15, color: ink[300], strokeUnits: 11 })}
       ${venueSvg}
     </svg>`;
 
@@ -460,15 +423,31 @@ export async function composeReelFrame(
  * (the recursive form stalled at its cap mid-clip) between 1 and
  * REEL_MAX_ZOOM, centred.
  */
-export function kenBurnsFilter(frames: number, zoomIn: boolean): string {
+export function kenBurnsFilter(frames: number, zoomIn: boolean, camera?: Camera): string {
   const superWidth = REEL_WIDTH * REEL_SUPERSAMPLE;
   const superHeight = REEL_HEIGHT * REEL_SUPERSAMPLE;
   const span = (REEL_MAX_ZOOM - 1).toFixed(3);
   const last = Math.max(1, frames - 1);
-  const zoomExpr = zoomIn ? `1+${span}*on/${last}` : `${REEL_MAX_ZOOM}-${span}*on/${last}`;
+  let zoomExpr = zoomIn ? `1+${span}*on/${last}` : `${REEL_MAX_ZOOM}-${span}*on/${last}`;
+  let x = "iw/2-(iw/zoom/2)";
+  if (camera) {
+    // Ease into each move. Limit the maximum crop so the couple stays in frame.
+    const travel = `(0.5-0.5*cos(PI*on/${last}))`;
+    const amount = camera === "quiet" ? 0.02 : 0.045;
+    zoomExpr = zoomIn ? `1+${amount}*${travel}` : `1+${amount}*(1-${travel})`;
+    if (camera === "sweeping") {
+      zoomExpr = "1.045";
+      x = `(iw-iw/zoom)*${zoomIn ? travel : `(1-${travel})`}`;
+    } else if (camera === "candid") {
+      x = `(iw-iw/zoom)*(0.5+0.24*sin(PI*on/${last}))`;
+    }
+  }
   return (
     `scale=${superWidth}:${superHeight},setsar=1,` +
-    `zoompan=z='${zoomExpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${REEL_WIDTH}x${REEL_HEIGHT}:fps=${REEL_FPS}`
+    `zoompan=z='${zoomExpr}':x='${x}':y='ih/2-(ih/zoom/2)':d=${frames}:s=${camera ? "1920x1080" : `${REEL_WIDTH}x${REEL_HEIGHT}`}:fps=${REEL_FPS},` +
+    // Sharp supplies full-range JPEGs. Convert the actual samples as well as
+    // tagging the encoder; -pix_fmt alone can retain a full-range H.264 flag.
+    "scale=in_range=pc:out_range=tv,format=yuv420p"
   );
 }
 
@@ -499,14 +478,11 @@ async function concatClips(clips: Buffer[], signal?: AbortSignal): Promise<Buffe
         "0",
         "-i",
         listPath,
+        // All normalized shots and local clips have identical dimensions,
+        // codec, pixel format and time base. Remux without a second lossy pass.
         "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "20",
-        "-pix_fmt",
-        "yuv420p",
+        "copy",
+        "-an",
         "-movflags",
         "+faststart",
         outPath,
@@ -529,23 +505,42 @@ export async function buildKenBurnsSlideshow(
   secondsPerSlide = 4,
   branding: MotionReelBrandingOptions = {},
   signal?: AbortSignal,
+  motion?: ReadonlyMap<number, Buffer>,
+  camera?: Camera,
 ): Promise<Buffer> {
   if (slides.length === 0) throw new Error("buildKenBurnsSlideshow: no slides provided");
 
   const clipBuffers: Buffer[] = [];
   const clipPaths: string[] = [];
   const titleCard = await buildReelTitleCard(branding, REEL_SUPERSAMPLE);
-  const reelSlides = titleCard ? [titleCard, ...slides] : slides;
+  // Start on location, then alternate portrait and close-up. Keep the venue credit for the end.
+  const hd = !!camera;
+  const order = hd && slides.length === 4 ? [2, 0, 1, 3] : slides.map((_, index) => index);
+  if (titleCard && hd) order.push(-1);
+  else if (titleCard) order.unshift(-1);
   let letterboxed = 0;
 
   try {
-    for (let i = 0; i < reelSlides.length; i++) {
+    for (let i = 0; i < order.length; i++) {
       signal?.throwIfAborted();
-      const frame = await composeReelFrame(reelSlides[i]!);
+      const index = order[i]!;
+      const clip = motion?.get(index);
+      if (clip) {
+        clipBuffers.push(clip);
+        continue;
+      }
+      const frame = await composeReelFrame(index === -1 ? titleCard! : slides[index]!);
       if (frame.letterboxed) letterboxed += 1;
       const clipPath = await tmpFile(`-clip-${i}.mp4`);
       clipPaths.push(clipPath);
-      await renderKenBurnsClip(frame.buffer, secondsPerSlide, i % 2 === 0, clipPath, signal);
+      await renderKenBurnsClip(
+        frame.buffer,
+        secondsPerSlide,
+        i % 2 === 0,
+        clipPath,
+        signal,
+        index === -1 && hd ? "quiet" : camera,
+      );
       clipBuffers.push(await fs.readFile(clipPath));
     }
 
@@ -572,6 +567,7 @@ async function renderKenBurnsClip(
   zoomIn: boolean,
   outPath: string,
   signal?: AbortSignal,
+  camera?: Camera,
 ): Promise<void> {
   const frames = Math.round(secondsPerSlide * REEL_FPS);
   const imgPath = await tmpFile(".jpg");
@@ -583,7 +579,7 @@ async function renderKenBurnsClip(
         "-i",
         imgPath,
         "-vf",
-        kenBurnsFilter(frames, zoomIn),
+        kenBurnsFilter(frames, zoomIn, camera),
         "-frames:v",
         String(frames),
         "-an",
@@ -592,9 +588,13 @@ async function renderKenBurnsClip(
         "-preset",
         "veryfast",
         "-crf",
-        "23",
+        camera ? "17" : "23",
+        "-threads",
+        "2",
         "-pix_fmt",
         "yuv420p",
+        "-color_range",
+        "tv",
         "-movflags",
         "+faststart",
         outPath,

@@ -1,3 +1,4 @@
+import { IMAGE_MODEL, interactionBody, interactionOptions, readInteraction } from "./geminiInteractions.js";
 import sharp from "sharp";
 import type { ReferenceAspectRatio } from "./referenceImage.js";
 import { logger } from "./logger.js";
@@ -35,17 +36,17 @@ import {
 const DEFAULT_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_IMAGE_TIMEOUT_MS = 180_000;
 /**
- * Production model chain. gpt-image-2.5-sunburst is the primary renderer: it is
+ * Production model chain. gpt-image-2.6-sunburst is the primary renderer: it is
  * OpenAI's precision image model, tuned for edits that preserve the subjects
  * and structures of the reference images, which is exactly what a gallery still
  * needs (both partners' faces plus the real venue architecture).
- * gpt-image-2.5-flare is the faster sibling and takes over when Sunburst is
+ * gpt-image-2.6-flare is the faster sibling and takes over when Sunburst is
  * unavailable; the Gemini native image models remain as a last-resort fallback.
  */
 const DEFAULT_IMAGE_MODELS = [
-  "gpt-image-2.5-sunburst",
-  "gpt-image-2.5-flare",
-  "gemini-3-pro-image",
+  "gpt-image-2.6-sunburst",
+  "gpt-image-2.6-flare",
+  IMAGE_MODEL,
 ];
 const MAX_TOTAL_REFERENCE_IMAGES = 14;
 const MAX_COUPLE_REFERENCES = 3;
@@ -170,6 +171,7 @@ interface ReferenceManifest {
   openAiPrompt: string;
   coupleRefs: Buffer[];
   venueRefs: VenueReferenceInput[];
+  wardrobe?: Buffer;
   labels: string[];
 }
 
@@ -179,18 +181,20 @@ function buildReferenceManifest(params: {
   aspectInstruction: string;
   normalizedCoupleRefs: Buffer[];
   normalizedVenueRefs: VenueReferenceInput[];
+  wardrobe?: Buffer;
 }): ReferenceManifest {
   const limits = referenceLimitsForModel(params.model);
   const coupleRefs = params.normalizedCoupleRefs.slice(0, limits.couple);
   const venueRefs = params.normalizedVenueRefs.slice(
     0,
-    Math.max(1, Math.min(limits.venue, MAX_TOTAL_REFERENCE_IMAGES - coupleRefs.length)),
+    Math.max(
+      1,
+      Math.min(limits.venue, MAX_TOTAL_REFERENCE_IMAGES - coupleRefs.length) - (params.wardrobe ? 1 : 0),
+    ),
   );
   const venueImageIndex = coupleRefs.length + 1;
   const coupleImageLabels = coupleRefs.map((_, i) => `INPUT IMAGE ${i + 1}`).join(", ");
-  const venueImageLabels = venueRefs
-    .map((_, i) => `INPUT IMAGE ${venueImageIndex + i}`)
-    .join(", ");
+  const venueImageLabels = venueRefs.map((_, i) => `INPUT IMAGE ${venueImageIndex + i}`).join(", ");
   const venueCoverageSummary = venueRefs
     .map((ref, i) => {
       const label = venueCoverageLabel(ref.coverage);
@@ -236,18 +240,20 @@ function buildReferenceManifest(params: {
     const inputIndex = venueImageIndex + index;
     const coverage = venueCoverageLabel(ref.coverage);
     const fidelity =
-      index === 0
-        ? "SCENE ANCHOR"
-        : index < 6
-          ? "HIGH-FIDELITY CONTEXT REFERENCE"
-          : "BROAD CONTEXT REFERENCE";
+      index === 0 ? "SCENE ANCHOR" : index < 6 ? "HIGH-FIDELITY CONTEXT REFERENCE" : "BROAD CONTEXT REFERENCE";
     labels.push(
       `INPUT IMAGE ${inputIndex}: VENUE ${fidelity} ${index + 1}${coverage ? ` (${coverage})` : ""}. ` +
         "Use this to preserve the real venue's architecture, layout, materials, decor, windows, fixtures, scale, and lighting.",
     );
   });
 
+  if (params.wardrobe) {
+    labels.push(
+      `INPUT IMAGE ${labels.length + 1}: WARDROBE ONLY. This is a checked generated wide shot. Match each partner's exact attire, fabric, neckline, accessories, bouquet and hairstyle. Never copy facial features, body proportions, framing or venue geometry from this shot. Original photos govern identity, stature and location.`,
+    );
+  }
   return {
+    wardrobe: params.wardrobe,
     fullPrompt: `${promptBody}${outputLine}`,
     openAiPrompt:
       `${promptBody}` +
@@ -272,12 +278,14 @@ function openAiReferences(manifest: ReferenceManifest): OpenAiReferenceImage[] {
       buffer: ref.buffer,
       filename: `input-${coupleCount + index + 1}-venue.jpg`,
     })),
+    ...(manifest.wardrobe ? [{ buffer: manifest.wardrobe, filename: "wardrobe.jpg" }] : []),
   ];
 }
 
 /** Gemini transport payload: a text label before each inline image. */
 function geminiImageParts(manifest: ReferenceManifest): ImagePart[] {
   const buffers = [...manifest.coupleRefs, ...manifest.venueRefs.map((ref) => ref.buffer)];
+  if (manifest.wardrobe) buffers.push(manifest.wardrobe);
   return buffers.flatMap((buffer, index) => [
     { text: manifest.labels[index]! },
     { inlineData: { mimeType: "image/jpeg", data: buffer.toString("base64") } },
@@ -529,7 +537,12 @@ async function renderWithGemini(params: {
   try {
     // The key travels in the x-goog-api-key header, never the query string,
     // so it cannot leak into proxy or error logs that record URLs.
-    res = await fetch(`${geminiApiBase()}/models/${model}:generateContent`, {
+    res = model === IMAGE_MODEL
+      ? await fetch(`${geminiApiBase()}/interactions`, interactionOptions(apiKey, signal,
+          interactionBody(model, body.contents[0]!.parts, {
+            type: "image", mime_type: "image/jpeg", image_size: imageSize, aspect_ratio: aspectRatio,
+          })))
+      : await fetch(`${geminiApiBase()}/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(body),
@@ -561,6 +574,15 @@ async function renderWithGemini(params: {
     });
   }
 
+  if (model === IMAGE_MODEL) {
+    const {output, usage} = readInteraction(text, "image");
+    if (!output.data || output.mime_type !== "image/jpeg") throw new Error("Gemini did not return a JPEG.");
+    return {
+      buffer: Buffer.from(output.data, "base64"),
+      size: imageSize,
+      usage: {inputTokens: usage?.total_input_tokens, outputTokens: usage?.total_output_tokens},
+    };
+  }
   let json: GeminiResponse;
   try {
     json = JSON.parse(text) as GeminiResponse;
@@ -612,7 +634,7 @@ async function renderWithGemini(params: {
 /**
  * Generate one gallery still with the configured image model chain.
  *
- * The chain leads with OpenAI's gpt-image-2.5 models through the
+ * The chain leads with OpenAI's gpt-image-2.6 models through the
  * `/v1/images/edits` endpoint and falls back to the Gemini native image models
  * only when a model is unavailable (explicit model-not-found codes, 404, 429,
  * 5xx, or no answer before its timeout). Couple references are sent first to
@@ -625,6 +647,7 @@ export async function generateCinematicStillWithMetadata(params: {
   coupleReference: { buffer: Buffer; mimeType: string };
   coupleReferences?: { buffer: Buffer; mimeType: string }[];
   venueReference: { buffer: Buffer; mimeType: string; coverage?: VenueMediaCoverage | null };
+  wardrobe?: Buffer;
   venueReferences?: { buffer: Buffer; mimeType: string; coverage?: VenueMediaCoverage | null }[];
   aspectRatio: StillAspectRatio;
   signal?: AbortSignal;
@@ -698,6 +721,7 @@ export async function generateCinematicStillWithMetadata(params: {
       aspectInstruction,
       normalizedCoupleRefs,
       normalizedVenueRefs,
+      wardrobe: params.wardrobe,
     });
 
     const apiKey = isOpenAiImageModel(model) ? openAiKey : googleKey;
@@ -717,7 +741,12 @@ export async function generateCinematicStillWithMetadata(params: {
     }
 
     try {
-      let rendered: { buffer: Buffer; size: string | null; quality: string | null; usage: GeneratedStillResult["usage"] };
+      let rendered: {
+        buffer: Buffer;
+        size: string | null;
+        quality: string | null;
+        usage: GeneratedStillResult["usage"];
+      };
       if (isOpenAiImageModel(model)) {
         logger.info(
           {
@@ -738,7 +767,12 @@ export async function generateCinematicStillWithMetadata(params: {
           images: openAiReferences(manifest),
           signal,
         });
-        rendered = { buffer: result.buffer, size: result.size, quality: result.quality, usage: result.usage ?? null };
+        rendered = {
+          buffer: result.buffer,
+          size: result.size,
+          quality: result.quality,
+          usage: result.usage ?? null,
+        };
       } else {
         logger.info(
           {

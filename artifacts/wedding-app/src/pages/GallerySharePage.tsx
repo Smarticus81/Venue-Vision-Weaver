@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { MotionReel } from "@/components/gallery/MotionReel";
 import { Link, useLocation, useParams } from "wouter";
 import {
   getGetSessionByTokenQueryKey,
@@ -370,6 +371,8 @@ function GalleryView({
   const token = session.shareToken ?? "";
   const reel = reelAsset(session.generatedAssets);
   const reelSrc = reel ? shareAssetUrl(reel.objectKey, token) : null;
+  const [selected, setSelected] = useState<number | null>(null);
+  const activeStill = stills[selected ?? 0] ?? stills[0]!;
   const cta = useMemo(
     () => dateCtaFor(venue, { weddingMonth: session.weddingMonth, coupleName: session.coupleName }),
     [venue, session.weddingMonth, session.coupleName],
@@ -429,30 +432,33 @@ function GalleryView({
     >
       <div className="gs-page" data-testid="gallery-view" data-has-sticky={!!cta}>
         <section className="gs-hero">
+          <div className="gv-viewer">
           <div className="gs-hero__media">
-            {reelSrc ? (
-              <video
-                src={reelSrc}
-                poster={shareAssetUrl(stills[0]!.objectKey, token)}
-                autoPlay
-                muted
-                loop
-                playsInline
-                controls
-                preload="metadata"
-                aria-label={`Your reel at ${venueName}, AI preview`}
-                data-testid="gallery-reel"
-              />
+            {reelSrc && selected === null ? (
+              <MotionReel src={reelSrc} poster={shareAssetUrl(stills[0]!.objectKey, token)} venueName={venueName} />
             ) : (
-              <img src={shareAssetUrl(stills[0]!.objectKey, token)} alt={`AI preview of the two of you at ${venueName}`} />
+              <button type="button" className="gv-enlarge" aria-label="Open full image" onClick={() => setLightbox(selected ?? 0)}>
+                <img src={shareAssetUrl(activeStill.objectKey, token)} alt={`AI preview of the two of you at ${venueName}`} />
+              </button>
             )}
             <span className="gs-tag">AI preview, imagined at {venueName}</span>
+          </div>
+          <div className="gv-frames" role="group" aria-label="Your gallery">
+            {reelSrc && <button type="button" aria-pressed={selected === null} onClick={() => setSelected(null)}>Reel</button>}
+            {stills.map((still,i) => (
+              <button key={still.id} type="button" aria-label={`Show image ${i+1}`}
+                aria-pressed={selected === i || (!reelSrc && selected === null && i === 0)}
+                onClick={() => setSelected(i)}>
+                <img src={shareAssetUrl(still.objectKey,token)} alt="" />
+              </button>
+            ))}
+          </div>
           </div>
           <div className="gs-hero__copy">
             <p className="eyebrow">Your gallery</p>
             <h1>{title}</h1>
             <p className="cp-lede">
-              Four images and a short reel, imagined in {venueName}'s real spaces from your photos.
+              {reelSrc ? "Watch your reel or choose a portrait." : "Choose a portrait to see it up close."} Compare each scene with the real space below.
             </p>
             {cta ? (
               <div className="gs-apex">

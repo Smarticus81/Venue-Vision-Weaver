@@ -6,8 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CreateSessionBodyCreatedVia } from "./createSessionBodyCreatedVia";
+import type { CreateSessionBodyReelDirection } from "./createSessionBodyReelDirection";
 
 export interface CreateSessionBody {
+  /** Camera direction for the preview. Signature follows the chosen theme. Only clients showing video consent send this field. */
+  reelDirection?: CreateSessionBodyReelDirection;
+  /**
+   * Optional standing height difference in centimetres, left minus right as shown in the first together photo. Zero means equal height. Omit when unknown.
+   * @minimum -65
+   * @maximum 65
+   */
+  heightDifferenceCm?: number;
   /**
    * @minItems 2
    * @maxItems 3

@@ -1,3 +1,4 @@
+import { type ReelSettings } from "@/components/ReelControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCreateSession, type CreateSessionBodyCreatedVia, type SessionResponse } from "@workspace/api-client-react";
 import { useUpload } from "@workspace/object-storage-web";
@@ -43,6 +44,7 @@ export function useCoupleCapture({
   const [coupleName, setCoupleName] = useState("");
   const [coupleEmail, setCoupleEmail] = useState("");
   const [weddingMonth, setWeddingMonth] = useState<string>("");
+  const [reel, setReel] = useState<ReelSettings>({ reelDirection: "signature" });
   const [consent, setConsent] = useState(false);
   const [styleId, setStyleId] = useState<string | null>(null);
   const [stage, setStage] = useState<CaptureStage>("idle");
@@ -80,6 +82,7 @@ export function useCoupleCapture({
     else if (selection.overflow > 0) setNotice(`Three photos is the most a gallery uses.`);
     else setNotice(null);
     if (added.length === 0) return;
+    setConsent(false);
     setPhotos((prev) => [
       ...prev,
       ...added.map((file) => ({
@@ -93,6 +96,8 @@ export function useCoupleCapture({
   }, []);
 
   const removePhoto = useCallback((id: string) => {
+    setConsent(false);
+    if (photosRef.current[0]?.id === id) setReel((r) => ({ reelDirection: r.reelDirection }));
     setPhotos((prev) => {
       const target = prev.find((p) => p.id === id);
       if (target) URL.revokeObjectURL(target.preview);
@@ -103,6 +108,7 @@ export function useCoupleCapture({
   const reset = useCallback(() => {
     photosRef.current.forEach((p) => URL.revokeObjectURL(p.preview));
     setPhotos([]);
+    setReel({ reelDirection: "signature" });
     setCoupleName("");
     setCoupleEmail("");
     setWeddingMonth("");
@@ -127,7 +133,9 @@ export function useCoupleCapture({
         }
         const uploaded = await uploadFile(photo.file);
         if (!uploaded) {
-          throw new Error(lastUploadError.current ?? "A photo did not upload. Check the connection and try again.");
+          throw new Error(
+            lastUploadError.current ?? "A photo did not upload. Check the connection and try again.",
+          );
         }
         keys.push(uploaded.objectPath);
         setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, objectPath: uploaded.objectPath } : p)));
@@ -148,6 +156,7 @@ export function useCoupleCapture({
           coupleName: coupleName.trim() || undefined,
           weddingMonth: weddingMonth || undefined,
           consent: true,
+          ...reel,
           styleId: styleId ?? undefined,
           createdVia,
         },
@@ -166,7 +175,18 @@ export function useCoupleCapture({
       setStage("idle");
       return null;
     }
-  }, [coupleEmail, coupleName, createSession, createdVia, onCreated, slug, styleId, uploadFile, weddingMonth]);
+  }, [
+    coupleEmail,
+    coupleName,
+    createSession,
+    createdVia,
+    onCreated,
+    reel,
+    slug,
+    styleId,
+    uploadFile,
+    weddingMonth,
+  ]);
 
   return {
     photos,
@@ -178,6 +198,8 @@ export function useCoupleCapture({
     setCoupleEmail,
     weddingMonth,
     setWeddingMonth,
+    reel,
+    setReel,
     consent,
     setConsent,
     styleId,

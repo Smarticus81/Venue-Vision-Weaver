@@ -159,6 +159,21 @@ overhaul) and tick each one off.
    - `customer.subscription.paused`
    - `customer.subscription.resumed`
    - `customer.subscription.deleted`
+   - `charge.refunded`
+   - `charge.dispute.created`
+   - `radar.early_fraud_warning.created`
+
+   Enable the three risk events only after the build containing their handlers
+   is live. Each creates a human-only `payment_risk` task in Control -> Tasks,
+   using Stripe's charge/customer and invoice/subscription relationships (not
+   metadata ownership guesses). The event claim, task and audit entry commit
+   together. Transient lookup/write failures return 500 for retry; duplicates
+   do not create duplicate tasks. Unresolved or conflicting ownership is flagged
+   for manual matching. Review the payment, refund totals, credit ledger and any
+   dispute evidence deadline in Stripe, record the decision in Stripe,
+   and then mark it Done. This path does not automatically refund, remove
+   credits, cancel subscriptions or send messages. Operator monitoring remains
+   necessary even when the autonomous control plane is disabled.
 
    Renewals add the plan quota, clipped so plan credits never exceed
    `PLAN_CREDIT_ROLLOVER_CAP` (default 3) months of quota; pack credits are
@@ -256,7 +271,7 @@ readiness.
 
 Production startup refuses:
 
-- image model chains that do not start with `gpt-image-2.5-sunburst`, or that use models outside the supported gpt-image-2.5 / Gemini 3 set
+- image model chains without a supported Sunburst primary or with unsupported fallback models
 - a missing `OPENAI_API_KEY` when the chain renders with gpt-image models
 - unsupported `OPENAI_IMAGE_QUALITY` or `OPENAI_IMAGE_SIZE` values, because
   every production frame must preserve all couple references and strong venue
@@ -272,7 +287,7 @@ Production startup refuses:
 - generated image minimum edge below 1024px
 - generated image local contrast or sharpness floors below the production
   defaults
-- non-Pro quality judge models
+- quality judges other than Gemini Helium or a supported Gemini Pro model
 - Gemini `v1` API base URLs (image generation config requires `v1beta`)
 
 Manual review is still required before launch: both partners must be instantly
@@ -280,9 +295,9 @@ recognizable as two distinct real identities in all four stills, the venue must
 remain the uploaded venue, and the motion reel must be suitable for venue sales
 follow-up.
 
-The default image model chain leads with `gpt-image-2.5-sunburst`, OpenAI's
-precision image model, then `gpt-image-2.5-flare` for speed, then
-`gemini-3-pro-image` as a last-resort fallback. Sunburst is chosen because a
+The default image model chain leads with `gpt-image-2.6-sunburst`, OpenAI's
+precision image model, then `gpt-image-2.6-flare` for speed, then
+`gemini-nano-banana-3` as a last-resort fallback. Sunburst is chosen because a
 gallery still is a multi-reference composite that has to keep both partners'
 faces and the real venue architecture intact, which is exactly the editing
 precision it is built for. Renders go to the OpenAI image edits endpoint with
@@ -290,8 +305,9 @@ precision it is built for. Renders go to the OpenAI image edits endpoint with
 derived from the scene aspect ratio.
 
 `OPENAI_API_KEY` is required in production whenever the chain contains a
-gpt-image model, and boot refuses a chain that does not start with
-`gpt-image-2.5-sunburst`. `GOOGLE_AI_API_KEY` stays required as well: the
+gpt-image model. Production QA requires `gpt-image-2.6-sunburst`. Boot also
+accepts the previous 2.5 Sunburst alias during migration. See the
+[motion rollout](gallery-qa.md#motion-rollout) before enabling video. `GOOGLE_AI_API_KEY` stays required as well: the
 multimodal quality judge and the venue reference selector still run on Gemini.
 The Autonomous Business Control Plane reasons with Grok instead and needs
 `XAI_API_KEY`; without it the server boots normally and the control-plane

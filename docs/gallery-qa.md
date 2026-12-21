@@ -5,7 +5,7 @@ Use the gallery QA harness before calling a model/prompt change production-ready
 - 4 gallery scenes
 - all 2-3 couple references in each generation
 - scene-selected venue references from the venue upload set
-- OpenAI gpt-image-2.5 image generation (Gemini fallback)
+- OpenAI gpt-image-2.6 image generation (Gemini fallback)
 - automated quality gate for aggregate likeness, per-partner likeness, distinct partner identity preservation, venue preservation, exactly-two-partner checks, face visibility, text artifacts, extra people, and composition
 - adaptive frame retries that feed quality-gate failure reasons back into the next prompt
 - judge retries kept separate from render attempts: a judge outage or malformed verdict is retried on the same frame and never buys another render
@@ -52,15 +52,15 @@ Required environment:
 
 ```bash
 OPENAI_API_KEY=...
-IMAGE_MODEL=gpt-image-2.5-sunburst
-IMAGE_FALLBACK_MODELS=gpt-image-2.5-flare,gemini-3-pro-image
+IMAGE_MODEL=gpt-image-2.6-sunburst
+IMAGE_FALLBACK_MODELS=gpt-image-2.6-flare,gemini-nano-banana-3
 OPENAI_IMAGE_QUALITY=high
 GOOGLE_AI_API_KEY=...
 GEMINI_IMAGE_SIZE=2K
 GENERATED_IMAGE_MIN_CONTRAST=8
 GENERATED_IMAGE_MIN_SHARPNESS=6
 GALLERY_FRAME_ATTEMPTS=4
-GEMINI_QUALITY_MODEL=gemini-2.5-pro
+GEMINI_QUALITY_MODEL=gemini-helium
 GALLERY_QUALITY_GATE=on
 GALLERY_MIN_LIKENESS_SCORE=0.82
 GALLERY_MIN_PARTNER_LIKENESS_SCORE=0.78
@@ -68,8 +68,8 @@ GALLERY_MIN_VENUE_SCORE=0.80
 GALLERY_MIN_COMPOSITION_SCORE=0.74
 ```
 
-Production QA should stay on the default chain: gpt-image-2.5-sunburst first,
-then gpt-image-2.5-flare, with Gemini 3 Pro Image as the last-resort fallback.
+Production QA should stay on the default chain: gpt-image-2.6-sunburst first,
+then gpt-image-2.6-flare, with Gemini Nano Banana 3 as the last-resort fallback.
 Sunburst is OpenAI's precision image model and is the one to review against,
 because it is the model that preserves reference subjects and structures most
 faithfully. Renders go to the OpenAI image edits endpoint with
@@ -90,6 +90,15 @@ The output folder contains:
 - `dreemer-motion-reel.mp4` - branded motion reel
 - `quality-report.json` - model settings, input files with SHA-256 fingerprints, automated summary, scene venue refs, attempts, judge scores, each frame's judge status (`passed`, `below_target`, `unjudged`, `gate_off`), whether a fallback model rendered it, and the per-attempt log production stores in `render_attempts`
 - `review.html` - contact sheet with references, raw frames, polished frames, scores, used venue refs, and operator checklist
+
+The report's top-level `renderAttempts` array includes attempts from scenes that
+throw before producing a reviewable frame. Summary attempt counts use that full
+log, not just completed frames. Per-frame logs remain available for comparison.
+In the live session pipeline, cancellation during judging records the
+already-returned image, including when the provider supplies no token usage.
+Cancellation during generation is recorded without inventing output tokens or
+assuming the provider charged nothing. This does not promise report recovery
+after forcibly killing the QA process.
 
 The automated summary is a gate, not final approval. It reports:
 
@@ -115,10 +124,13 @@ report. Live sessions use the same renderer with production plumbing around it:
 - When a scene fails, the accepted frames stay stored, so a retry renders only
   the failed scene.
 - Every render attempt lands in `render_attempts` (model, fallback, size,
-  quality, tokens, latency, judge verdict, outcome). `sessionCostSummary()` in
-  `renderTelemetry.ts` turns those rows into measured cost per gallery using the
-  optional `RENDER_PRICE_<MODEL>` per-image prices; with no price configured the
-  cost is reported as unknown, never estimated.
+  quality, tokens, latency, judge verdict, outcome). `summarizeRenderCost()` in
+  `renderTelemetry.ts` estimates known returned-image costs from those rows and
+  optional `RENDER_PRICE_<MODEL>` prices. Missing prices remain unknown. A
+  complete price mapping is not a complete invoice: judge/selector calls,
+  infrastructure and potentially billed interrupted provider requests are
+  outside that image-cost estimate. Reconcile provider usage before claiming
+  measured total COGS or profitability.
 - A frame rendered by a model other than the primary is flagged
   (`fallback_used`) and audited once per session as `image_model_fallback`. Only
   explicit model-not-found codes, 404, 429, 5xx or no answer before the timeout
@@ -158,3 +170,87 @@ manual acceptance file to be present, and it rejects reports where
 `inputs.consentConfirmed` is not `true` or the input references are missing
 valid SHA-256 fingerprints, unless `--skip-qa` is used for local plumbing
 checks.
+
+## Motion rollout
+
+Keep the existing venue root while checking the product at `/venue` and the
+Dreemer Inc. directory at `/dreemer`. The directory does not change DNS,
+auth callbacks or existing couple links. For browser regression checks, start
+`pnpm --filter @workspace/wedding-app run dev:ui-fixture` and run
+`node artifacts/wedding-app/qa/venue-flow.mjs 8082` with Playwright and
+Chromium installed. The fixture intercepts uploads and session creation.
+
+For a live run, use an isolated environment with paid provider access and the
+consented references described above. Clear any explicit `IMAGE_MODELS` or
+`GEMINI_IMAGE_MODELS` list before setting the new individual defaults. Remove
+old judge and selector overrides. Pin these values in the QA environment.
+
+```dotenv
+IMAGE_MODEL=gpt-image-2.6-sunburst
+IMAGE_FALLBACK_MODELS=gpt-image-2.6-flare,gemini-nano-banana-3
+OPENAI_IMAGE_QUALITY=high
+GEMINI_QUALITY_MODEL=gemini-helium
+GEMINI_VENUE_SELECTOR_MODEL=gemini-helium
+GALLERY_VIDEO_MODE=gemini-omni-1.2-flash
+```
+
+### Rehearse the customer flow
+
+Apply `supabase/migrations/20261221064327_venue_direction.sql` before deploying
+the server. Existing sessions have null camera and height fields. Those
+sessions keep their original gallery format and cannot start a video request.
+
+Use references authorized for both photos and video. Put the joint standing
+photo first. This example records a partner on the right who is 15 cm taller.
+
+```bash
+pnpm run gallery:qa -- --couple ./samples/couple --venue ./samples/venue \
+  --out ./qa-output/live-gallery --style golden-hour-dream \
+  --direction candid --height-cm -15 --venue-name "Willow & Stone" --consent-confirmed
+```
+
+Positive values mean the person on the left is taller. Zero means equal.
+Omit `--height-cm` if unknown. Height is a visual guide, not a measurement
+of the rendered output. Check photos with a shared floor plane and allow for
+shoes, pose and slope. Check identity after a change in position.
+
+- **Signature** follows the look. Editorial uses a glide, Heirloom a quiet
+  push and Golden Hour a candid arc.
+- **Quiet** pairs a nearly fixed wide frame with an eye-level two-shot.
+- **Sweeping** glides across the location before easing closer.
+- **Candid** pairs a lateral shift with a small arc around a shared smile.
+
+### Check the result
+
+Start with the reviewed full-length venue view. The renderer can reuse its
+wardrobe in the other views. Compare faces and the room against the original
+photos. Reject new openings, windows, stairs or guests. Inspect texture,
+lighting, cloth and contact shadows where something moves out of the way.
+Keep unsupported areas hidden or reduce camera travel. No model can recover
+an unseen part of the building with certainty.
+
+The worker requests at most two 5-second, 16:9 shots at 1080p (provider
+upscaled). Each request includes one freshly checked still and a fixed
+direction prompt. Interactions are synchronous with storage disabled.
+The server strips sound and metadata, rejects short, frozen, undersized or
+wrong-aspect clips, then compares six ordered samples per clip with the anchor
+and original references. A failed shot uses a locally animated photo. If
+both pass, a branded reel runs for 16 seconds with the venue credit at the end.
+
+Confirm `models.video` and both `motionShots` in `quality-report.json`.
+An accepted close shot and wide shot are both required for a motion release.
+Watch the entire MP4 on a phone, including the frames between samples.
+Check pause, seek, start and replay. Record reviewer acceptance, timing and
+provider cost. Image telemetry excludes video and review charges. Synthetic
+runs are for transport checks only and cannot establish visual fidelity.
+
+Enable owner review on a pilot venue. Check actual delivery, date links and
+the one-credit debit. Keep the existing session deadline. The worker reserves
+a minute for local encoding and upload. Set `GALLERY_VIDEO_MODE=slideshow`
+to stop new video calls while retaining directed photo reels. Existing model
+pins must be updated explicitly.
+
+Provider contracts are documented in the [OpenAI image guide](https://developers.openai.com/api/docs/guides/image-generation),
+[Gemini image guide](https://ai.google.dev/gemini-api/docs/image-generation),
+[structured output guide](https://ai.google.dev/gemini-api/docs/structured-output)
+and [Gemini Omni guide](https://ai.google.dev/gemini-api/docs/omni).

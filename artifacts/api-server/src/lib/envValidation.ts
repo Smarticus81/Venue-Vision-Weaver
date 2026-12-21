@@ -39,8 +39,8 @@ const MIN_PRODUCTION_GENERATED_IMAGE_EDGE_PX = 1024;
 const MIN_PRODUCTION_GENERATED_IMAGE_CONTRAST = 8;
 const MIN_PRODUCTION_GENERATED_IMAGE_SHARPNESS = 6;
 
-/** Primary gallery renderer: OpenAI's precision gpt-image-2.5 model. */
-const PRIMARY_IMAGE_MODEL = "gpt-image-2.5-sunburst";
+/** Primary gallery renderer: OpenAI's precision gpt-image-2.6 model. */
+const PRIMARY_IMAGE_MODEL = "gpt-image-2.6-sunburst";
 const SUPPORTED_OPENAI_IMAGE_QUALITIES = ["low", "medium", "high", "xhigh", "max", "auto"];
 /** Env vars that can set the image model chain, in the order they win. */
 const IMAGE_MODEL_ENV_KEYS = [
@@ -174,7 +174,7 @@ function configuredImageModels(env: EnvLike): string[] {
   const fallbacks = (
     env.IMAGE_FALLBACK_MODELS ??
     env.GEMINI_IMAGE_FALLBACK_MODELS ??
-    "gpt-image-2.5-flare,gemini-3-pro-image"
+    "gpt-image-2.6-flare,gemini-nano-banana-3"
   )
     .split(",")
     .map((model) => model.trim())
@@ -195,8 +195,13 @@ function numericEnvAtLeast(
   return null;
 }
 
+// Rolling upgrades may still have the previous, explicitly pinned precision renderer.
+function supportedPrimary(model: string | undefined): boolean {
+  return model === PRIMARY_IMAGE_MODEL || model === "gpt-image-2.5-sunburst";
+}
+
 function isProductionQualityModel(model: string): boolean {
-  return /^gemini-(?:2\.5|3(?:\.\d+)?)-pro(?:$|-)/i.test(model.trim());
+  return model === "gemini-helium" || /^gemini-(?:2\.5|3(?:\.\d+)?)-pro(?:$|-)/i.test(model.trim());
 }
 
 function isOpenAiImageModel(model: string): boolean {
@@ -204,14 +209,15 @@ function isOpenAiImageModel(model: string): boolean {
 }
 
 /**
- * Models allowed in a production chain: OpenAI's gpt-image-2.5 pair (optionally
+ * Models allowed in a production chain: OpenAI's gpt-image-2.6 pair (optionally
  * pinned to a dated snapshot) and the Gemini 3 native image models kept as a
  * fallback.
  */
 export function isProductionImageModel(model: string): boolean {
   const trimmed = model.trim();
   return (
-    /^gpt-image-2\.5-(?:sunburst|flare)(?:-\d{4}-\d{2}-\d{2})?$/i.test(trimmed) ||
+    trimmed === "gemini-nano-banana-3" ||
+    /^gpt-image-2\.[56]-(?:sunburst|flare)(?:-\d{4}-\d{2}-\d{2})?$/i.test(trimmed) ||
     /^gemini-3(?:\.\d+)?-(?:pro|flash)-image$/i.test(trimmed)
   );
 }
@@ -222,7 +228,7 @@ export function isProductionImageModel(model: string): boolean {
  * validation and /readyz so both surfaces agree on what "ready" means.
  */
 export function isProductionImageModelChain(models: readonly string[]): boolean {
-  return models[0] === PRIMARY_IMAGE_MODEL && models.every(isProductionImageModel);
+  return supportedPrimary(models[0]) && models.every(isProductionImageModel);
 }
 
 const EMAIL_LIST_ITEM = /^[^\s@,]+@[^\s@,]+\.[^\s@,]{2,}$/;
@@ -437,7 +443,7 @@ export function validateProductionEnvironment(env: EnvLike = process.env): strin
   if (generatedSharpnessError) errors.push(generatedSharpnessError);
 
   const models = configuredImageModels(env);
-  if (models[0] !== PRIMARY_IMAGE_MODEL) {
+  if (!supportedPrimary(models[0])) {
     // Name the variable that actually set the primary. A deployment upgraded
     // from the Gemini-first chain still carries GEMINI_IMAGE_MODEL, and without
     // this hint the failure does not say which value to change.
@@ -452,7 +458,7 @@ export function validateProductionEnvironment(env: EnvLike = process.env): strin
   const unsupportedImageModels = models.filter((model) => !isProductionImageModel(model));
   if (unsupportedImageModels.length > 0) {
     errors.push(
-      `Production image model chain must use gpt-image-2.5 or Gemini 3 native image models only; unsupported: ${unsupportedImageModels.join(", ")}`,
+      `Production image model chain must use supported GPT Image or Gemini image models; unsupported: ${unsupportedImageModels.join(", ")}`,
     );
   }
   if (models.some(isOpenAiImageModel) && !hasRealValue(env, "OPENAI_API_KEY")) {
@@ -471,9 +477,13 @@ export function validateProductionEnvironment(env: EnvLike = process.env): strin
     errors.push("OPENAI_IMAGE_SIZE must be auto or a WIDTHxHEIGHT value such as 2048x1152");
   }
 
-  const qualityModel = env.GEMINI_QUALITY_MODEL ?? "gemini-2.5-pro";
+  if (env.GALLERY_VIDEO_MODE && !["slideshow", "gemini-omni-1.2-flash"].includes(env.GALLERY_VIDEO_MODE)) {
+    errors.push("GALLERY_VIDEO_MODE must be slideshow or gemini-omni-1.2-flash");
+  }
+
+  const qualityModel = env.GEMINI_QUALITY_MODEL ?? "gemini-helium";
   if (!isProductionQualityModel(qualityModel)) {
-    errors.push("GEMINI_QUALITY_MODEL must be a Gemini Pro model for production likeness and venue review");
+    errors.push("GEMINI_QUALITY_MODEL must be Gemini Helium or a Gemini Pro model for production likeness and venue review");
   }
 
   const apiBase = env.GEMINI_API_BASE_URL?.trim();

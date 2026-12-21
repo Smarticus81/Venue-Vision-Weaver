@@ -11,10 +11,10 @@ import {
 /**
  * OpenAI Image API transport for gallery stills.
  *
- * gpt-image-2.5 (released 2026-09-08) ships as two API models:
- *   - gpt-image-2.5-sunburst: the precision model, tuned for edits that must
+ * gpt-image-2.6 ships as two API models:
+ *   - gpt-image-2.6-sunburst: the precision model, tuned for edits that must
  *     preserve the subjects and structures in the reference images.
- *   - gpt-image-2.5-flare:    the fast model for high-volume generation.
+ *   - gpt-image-2.6-flare:    the fast model for high-volume generation.
  *
  * Every gallery still is a multi-reference composite (couple identity photos +
  * venue photos), so this client always calls the edits endpoint
@@ -92,7 +92,7 @@ export interface OpenAiStillResult {
   usage?: { inputTokens?: number; outputTokens?: number };
 }
 
-/** True for any OpenAI image model id (gpt-image-2.5-*, gpt-image-2, ...). */
+/** True for any OpenAI image model id (gpt-image-2.6-*, gpt-image-2, ...). */
 export function isOpenAiImageModel(model: string): boolean {
   return /^gpt-image-/i.test(model.trim());
 }

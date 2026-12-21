@@ -140,7 +140,7 @@ export function createDbRetentionStore(storage = new ObjectStorageService()): Re
         }
         await tx
           .update(coupleSessionsTable)
-          .set({ sourcePhotosDeletedAt: deletedAt })
+          .set({ sourcePhotosDeletedAt: deletedAt, heightDifferenceCm: null })
           .where(eq(coupleSessionsTable.id, sessionId));
       });
     },

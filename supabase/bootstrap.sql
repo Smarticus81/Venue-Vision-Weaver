@@ -194,6 +194,8 @@ ALTER TABLE couple_sessions
   ADD COLUMN IF NOT EXISTS booked_at TIMESTAMP,
   ADD COLUMN IF NOT EXISTS booked_by TEXT,
   ADD COLUMN IF NOT EXISTS source_photos_deleted_at TIMESTAMP,
+  ADD COLUMN IF NOT EXISTS reel_direction TEXT,
+  ADD COLUMN IF NOT EXISTS height_difference_cm INTEGER,
   ADD COLUMN IF NOT EXISTS delivery_hold_reason TEXT;
 
 ALTER TABLE couple_sessions

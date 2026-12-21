@@ -1,3 +1,4 @@
+import { fillGuide, heightGuide, shotPlan, type PortraitSettings } from "./direction.js";
 import type { ReferenceAspectRatio } from "./referenceImage.js";
 import type { GalleryStyle } from "./galleryStyles.js";
 
@@ -50,14 +51,28 @@ const GALLERY_SCENES: WeddingScene[] = [
   },
 ];
 
-export function planGalleryScenes(): WeddingScene[] {
+export function planGalleryScenes(widescreen = false): WeddingScene[] {
+  // Compose the close-up for the actual frame. Cropping a 4:3 still later can cut off faces.
+  if (widescreen)
+    return GALLERY_SCENES.map((scene) =>
+      scene.id === "intimate-moment"
+        ? {
+            ...scene,
+            aspectRatio: "16:9",
+            coupleAction:
+              "Chest-up two-shot. Keep both full heads in frame at the same depth with a small gap, natural eye lines and relaxed smiles.",
+          }
+        : scene,
+    );
   return GALLERY_SCENES;
 }
 
 export function buildSceneKontextPrompt(
   scene: WeddingScene,
   style: GalleryStyle,
+  settings: PortraitSettings = {},
 ): string {
+  const plan = shotPlan(settings, style.id, scene.id);
   const lines = [
     `Photorealistic ${style.name} wedding gallery image.`,
     "IDENTITY LOCK: use the two adult people from the couple reference images as the only couple in the output. Preserve exact likeness: face shape, eyes, eyebrows, nose, mouth, jawline, ears, hair color, hair texture, hair length, glasses, freckles, moles, skin tone, age, build, and natural expression. Do not beautify, slim, de-age, face-swap, or replace either person.",
@@ -65,14 +80,15 @@ export function buildSceneKontextPrompt(
     "COMPOSITING LOCK: match perspective, lens feel, light direction, contact shadows, ambient color, and scale so the couple appears photographed in the venue, not pasted on top.",
     `COUPLE STAGING: ${scene.coupleAction}`,
     `VENUE STAGING: ${scene.venueBeat}`,
+    heightGuide(settings.heightDifferenceCm),
+    fillGuide,
+    scene.id === "grand-venue"
+      ? "Show both standing head to toe, feet on a common level and same focal plane, with upright posture and space around each silhouette."
+      : "",
+    scene.aspectRatio === "16:9" ? "Stage the start of this camera move, no motion blur: " + plan.camera : "",
     `DIRECTOR: ${style.directorNotes.slice(0, 380)}`,
     `MOOD: ${style.mood.slice(0, 140)}`,
     `AVOID: ${style.avoid.slice(0, 160)}. No extra people, no text, no captions, no watermarks, no logos, no distorted hands, no obscured faces, no changed venue.`,
   ];
-  return clamp(lines.join("\n"), 1800);
-}
-
-function clamp(text: string, max: number): string {
-  if (text.length <= max) return text;
-  return text.slice(0, max - 1).trimEnd();
+  return lines.filter(Boolean).join("\n");
 }

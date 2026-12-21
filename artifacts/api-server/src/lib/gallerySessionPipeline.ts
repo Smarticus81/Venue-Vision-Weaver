@@ -417,11 +417,13 @@ async function claimSession(sessionId: number): Promise<CoupleSession | null> {
  * 1-4). A frame whose object can no longer be read is dropped so it renders
  * again.
  */
-async function loadExistingFrames(sessionId: number): Promise<Map<number, Buffer>> {
+async function loadExistingFrames(sessionId: number) {
+  let existingUnjudged = false;
   const rows = await db
     .select({
       objectKey: generatedAssetsTable.objectKey,
       displayOrder: generatedAssetsTable.displayOrder,
+      qualityReport: generatedAssetsTable.qualityReport,
     })
     .from(generatedAssetsTable)
     .where(and(eq(generatedAssetsTable.sessionId, sessionId), eq(generatedAssetsTable.assetType, "image")));
@@ -429,17 +431,25 @@ async function loadExistingFrames(sessionId: number): Promise<Map<number, Buffer
   for (const row of rows) {
     try {
       frames.set(row.displayOrder, await fetchObjectAsBuffer(row.objectKey));
+      const status = (row.qualityReport as { judgeStatus?: string } | null)?.judgeStatus;
+      if (status !== "passed" && status !== "below_target") existingUnjudged = true;
     } catch (err) {
-      logger.warn({ err, sessionId, objectKey: row.objectKey }, "Kept gallery frame unreadable; rendering it again");
+      logger.warn(
+        { err, sessionId, objectKey: row.objectKey },
+        "Kept gallery frame unreadable; rendering it again",
+      );
       await db
         .delete(generatedAssetsTable)
-        .where(and(eq(generatedAssetsTable.sessionId, sessionId), eq(generatedAssetsTable.objectKey, row.objectKey)));
+        .where(
+          and(eq(generatedAssetsTable.sessionId, sessionId), eq(generatedAssetsTable.objectKey, row.objectKey)),
+        );
     }
   }
-  return frames;
+  return { existingFrames: frames, existingUnjudged };
 }
 
 export interface ProcessSessionOptions {
+  deadlineAt?: number;
   /** Aborted by the worker when SESSION_DEADLINE_MS passes. */
   signal?: AbortSignal;
 }
@@ -509,7 +519,7 @@ export async function processSession(sessionId: number, options: ProcessSessionO
     await assertReferenceImagesValid(coupleBuffers, venueBuffers);
     signal?.throwIfAborted();
 
-    const existingFrames = await loadExistingFrames(sessionId);
+    const { existingFrames, existingUnjudged } = await loadExistingFrames(sessionId);
     logger.info(
       {
         sessionId,
@@ -528,6 +538,8 @@ export async function processSession(sessionId: number, options: ProcessSessionO
       venueBuffers,
       venueName: venue.name,
       existingFrames,
+      existingUnjudged,
+      deadlineAt: options.deadlineAt,
       reviewBeforeSend: venue.reviewBeforeSend,
       signal,
       uploadBuffer: uploadBufferToStorage,

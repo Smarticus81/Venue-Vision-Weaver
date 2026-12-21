@@ -569,6 +569,37 @@ export const AddVenueMediaBody = zod.object({
 });
 
 /**
+ * Organization members only. Updates only the coverage role of a photo belonging to the authorized venue. Image identity, object key, order and quality metadata are preserved.
+ * @summary Change a venue photo's coverage without replacing its stored image
+ */
+
+export const UpdateVenueMediaParams = zod.object({
+  slug: zod.coerce.string(),
+  mediaId: zod.coerce.number().min(1),
+});
+
+export const UpdateVenueMediaBody = zod.object({
+  coverage: zod
+    .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
+    .describe(
+      "Coverage role of the venue reference photo for scene-specific generation.",
+    ),
+});
+
+export const UpdateVenueMediaResponse = zod.object({
+  id: zod.number(),
+  venueId: zod.number(),
+  objectKey: zod.string(),
+  coverage: zod
+    .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
+    .describe(
+      "Coverage role of the venue reference photo for scene-specific generation.",
+    ),
+  displayOrder: zod.number(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary Delete a venue media item (owner session)
  */
 export const DeleteVenueMediaParams = zod.object({
@@ -583,6 +614,9 @@ export const CreateSessionParams = zod.object({
   slug: zod.coerce.string(),
 });
 
+export const createSessionBodyHeightDifferenceCmMin = -65;
+export const createSessionBodyHeightDifferenceCmMax = 65;
+
 export const createSessionBodyCouplePhotoKeysMin = 2;
 export const createSessionBodyCouplePhotoKeysMax = 3;
 
@@ -591,6 +625,20 @@ export const createSessionBodyWeddingMonthRegExp = new RegExp(
 );
 
 export const CreateSessionBody = zod.object({
+  reelDirection: zod
+    .enum(["signature", "quiet", "sweeping", "candid"])
+    .optional()
+    .describe(
+      "Camera direction for the preview. Signature follows the chosen theme. Only clients showing video consent send this field.",
+    ),
+  heightDifferenceCm: zod
+    .number()
+    .min(createSessionBodyHeightDifferenceCmMin)
+    .max(createSessionBodyHeightDifferenceCmMax)
+    .optional()
+    .describe(
+      "Optional standing height difference in centimetres, left minus right as shown in the first together photo. Zero means equal height. Omit when unknown.",
+    ),
   couplePhotoKeys: zod
     .array(zod.string())
     .min(createSessionBodyCouplePhotoKeysMin)

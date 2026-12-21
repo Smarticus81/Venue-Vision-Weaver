@@ -560,11 +560,11 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
     return;
   }
 
-  // Both partners agree to the AI preview and photo handling before any
+  // Both partners agree to the generated preview and photo handling before any
   // photo is touched. Couple sessions never start without it.
   if (body.data.consent !== true) {
     res.status(400).json({
-      error: "Please confirm that both of you agree to the AI preview and how your photos are handled.",
+      error: "Please confirm that both of you agree to the generated preview and how your photos are handled.",
       code: "consent_required",
     });
     return;
@@ -581,6 +581,10 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
     return;
   }
 
+  if (body.data.heightDifferenceCm !== undefined && !Number.isInteger(body.data.heightDifferenceCm)) {
+    res.status(400).json({ error: "Height difference must be whole centimetres.", code: "invalid_height" });
+    return;
+  }
   const styleId = body.data.styleId ?? DEFAULT_STYLE_ID;
   if (!findGalleryStyle(styleId)) {
     res.status(400).json({ error: "Choose a valid gallery style.", code: "invalid_style" });
@@ -678,6 +682,8 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
           venueId: venue.id,
           status: "pending",
           styleId,
+          reelDirection: body.data.reelDirection ?? null,
+          heightDifferenceCm: body.data.heightDifferenceCm ?? null,
           coupleName,
           coupleEmail: normalizedEmail,
           shareToken: crypto.randomUUID(),

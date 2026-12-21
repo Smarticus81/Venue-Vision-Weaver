@@ -1,184 +1,59 @@
-# Dreemer brand
+# Dreemer — venue sales software
 
-Dreemer sells to wedding venue owners. A couple touring a venue uploads a few
-photos and gets realistic images and a short reel of themselves getting
-married in that exact venue. Venue owners care about one thing: more tours
-turning into booked dates. Everything below serves that.
+**Turn tours into bookings.** Show couples themselves at a venue using personalized previews and a private gallery. Give venue teams views, shares and date-link clicks to inform follow-up. Do not promise a conversion increase or guaranteed bookings.
 
-**Theme:** Turn tours into bookings.
-**Feel:** calm, confident, warm, modern, premium. A business tool, not a
-wedding blog. No decorative hearts, rings, script faces, gold foil, or
-glitter.
+## Messaging rule
 
-## Where the tokens live
+Lead with the product and the venue's business outcome, never "AI" or "AI-powered". Use personalized previews, private galleries, motion reels and follow-up. This applies to landing copy, pricing, metadata, social cards, tour cards and outreach. Keep plain-language disclosures that previews are digitally generated, not photographs of an actual event, and preserve both partners' consent. Internal provider names, technical settings and asset provenance remain accurate.
 
-One module, imported by every surface:
+## Direction: the venue, in focus
 
-| | Path |
-| --- | --- |
-| Source of truth (TypeScript) | `lib/brand/src/tokens.ts` |
-| Generated CSS custom properties (`--dm-*`) | `lib/brand/tokens.css` (`pnpm --filter @workspace/brand run build`) |
-| Logo geometry | `lib/brand/src/logo.ts` |
-| Logo files (SVG, PNG, ICO, OG card) | `lib/brand/assets/logo/` (`build:logo`, `build:og`) |
-| Contrast tests | `lib/brand/src/tokens.test.ts` (`pnpm --filter @workspace/brand run test`) |
+Real architecture fills the frame. Upright oversized type says what the software does. The interactive comparison demonstrates the product; a clearly labelled sample workspace explains the business value. No lens ornaments, italic headline alternation, floating pills or feature-card grid.
 
-Consumers:
+This replaces the rejected possibility-lens direction. Its old files are compatibility/history assets, not the current landing page.
 
-- **Web app** – `artifacts/wedding-app/src/index.css` imports
-  `@workspace/brand/tokens.css` and maps the variables onto Tailwind's theme
-  (`bg-primary`, `text-brand`, `bg-band`, `text-success`, …). Components that
-  need a raw value (Clerk appearance, QR colors, the error boundary) import
-  from `@workspace/brand`.
-- **Emails, reel title card, QA page** – `artifacts/api-server` imports
-  `semantic`, `font`, `brand` and the logo geometry from `@workspace/brand`.
-  esbuild bundles it into the server build.
+## Identity
 
-Add a token before you add a color. Never write a hex value in a page.
+The logo is the actual OpenAI-generated artwork: overlapping photographic frames form a D, with a check-shaped detail for a booking. The lowercase wordmark is part of that artwork, not live text or a font substitution. The canonical source is `lib/brand/assets/logo/dreemer-openai-source.png`. `build-logo.ts` crops the original pixels and preserves alpha; the reversed version changes only color. SVG exports embed the raster artwork; they are not claimed to be original vector art.
 
-## Color
+Use `DreemerLogo` for React. Use generated self-contained SVG or an inline PNG data URI for offline image rendering. Never stretch the wide lockup. Email and reel consumers use the same generated artwork. Maskable icons keep the mark inside the safe circle.
 
-Values are sRGB hex. Every text pairing listed here passes WCAG AA (4.5:1)
-and is asserted by the test suite; the ratios below are from that run.
+## Shared tokens
 
-### Coral — the signature accent
+- Ink `#101116`: text and dark surfaces.
+- White `#FFFFFF`: landing canvas and reversed text.
+- Neutral `#F5F5F7`: app canvas; `#EEEEF1`: app bands.
+- Grey `#5D6068`: secondary text.
+- Blue `#2A4FDC`: application actions; `#1639B6`: links and selection signals.
+- Manrope, upright: display and interface. Self-hosted, swap, one critical font preload.
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| `coral.500` | `#F07B64` | The mark. Primary action fill. Running / active indicators. |
-| `coral.600` | `#D8634C` | Primary action hover. |
-| `coral.700` | `#A8412D` | Coral **as text** on ivory (4.6:1 on `ivory.200`, 5.2:1 on `ivory.100`). Also the focus ring. |
-| `coral.400` | `#F28D77` | Coral on ink surfaces (8:1 on `ink.900`). |
-| `coral.50` / `100` | `#FDF1ED` / `#FBDFD7` | Soft tints, text selection. |
+`lib/brand/src/tokens.ts` is the source of shared web/email/reel roles. `tokens.css` is generated. Legacy orange/lavender/coral identifiers alias blue for API compatibility. Status colors remain semantic and contrast-tested. Landing CSS uses local neutral/photo-overlay colors; no new palette dependencies.
 
-Coral never carries body text on a light surface: `coral.500` on ivory is
-2.2:1. Reach for `coral.700` (`text-brand` in the app) when the words need
-to read as coral. Keep coral under about a tenth of any screen: one primary
-button per view, the eyebrow or figure that matters, nothing else.
+## Media and behavior
 
-### Ink — text
+Knotting Hill Place is an example venue, not a claimed customer or partner. The user confirmed permission for public use of the official photos and AI video derived from them. Credits remain visible; sources, prompts and generation status are in `docs/venue-cinema-assets.md`.
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| `ink.900` | `#061219` | Headlines, body, icons, dark surfaces, the wordmark. |
-| `ink.600` | `#425056` | Secondary text (6.7:1 on `ivory.200`). |
-| `ink.500` | `#56656B` | Muted text and placeholders (4.6:1 on `ivory.200`). |
-| `ink.300` | `#98A3A6` | Muted text on ink surfaces (7.3:1 on `ink.900`). |
-| `ink.800` / `700` | `#17262D` / `#2C3A41` | Raised surface and hairlines on ink. |
+The before/after couple is an OpenAI-generated fictional example, not a captured customer result. The sales workspace uses labelled sample data. A branded customer motion reel is assembled from the generated gallery stills; do not describe that existing product feature as premium generative video.
 
-### Ivory — surfaces
+The landing-film player is muted, inline, poster-first, pausable, and stops off-screen/in hidden tabs. Reduced-motion and data-saving users are not auto-played. A generated film is not enabled until its actual file has passed visual inspection. Never substitute an animated slideshow and label it premium generated video.
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| `ivory.200` | `#E9E6DB` | **Brand ivory.** Hero band, workspace sidebar, email body, app-icon tile. |
-| `ivory.100` | `#F6F4EE` | Page canvas for product screens. |
-| `ivory.50` | `#FCFBF8` | Cards, email card. |
-| `ivory.0` | `#FFFFFF` | Inputs, popovers, modals. |
-| `ivory.300` / `400` | `#DCD8CA` / `#C9C4B2` | Hairlines / strong borders and input borders. |
+## Dusk scene direction — November 22, 2026
 
-### Sea — the secondary color
+The public landing now uses architectural dusk: deep plum `#241039`, scene surface `#382052`, lilac `#ded1f0`, amber `#ffc786` and peach `#ffbca3`. Upright Manrope remains readable; no italic headline pairing, technology branding or invented customer proof. The original venue photo is available alongside its clearly disclosed lighting visualization. The interactive comparison is the primary product demonstration; no decorative continuous animation or scroll hijacking. Pricing, privacy and signup inherit quiet lilac/plum surfaces.
 
-A cool counterweight to the warm page. `sea.600` `#25645E` for links in
-running text and secondary emphasis (5.5:1 on `ivory.200`); `sea.700`
-`#1E524D` hover; `sea.50` `#EEF5F4` tint. Charts and informational states
-use the sea scale before they ever borrow coral.
+## Rebuild and verify
 
-### Status
+```sh
+pnpm --filter @workspace/brand run build
+pnpm --filter @workspace/brand run build:logo
+pnpm --filter @workspace/brand run build:og
+pnpm run typecheck
+pnpm run test
+pnpm run test:reel-encode
+pnpm run smoke:security
+pnpm run build
+```
 
-| Role | Text (AA on ivory) | Fill | Soft tint |
-| --- | --- | --- | --- |
-| Success | `#1E6E43` | `#26804F` (white text, 4.5:1) | `#DCEFE2` |
-| Warning | `#7A5200` | `#E2A42B` (ink text, 8.6:1) | `#FBECC6` |
-| Error | `#A82E28` | `#C9403A` (white text, 4.9:1) | `#F9DDD9` |
+Check 360, 375, 768 and 1440px layouts, keyboard comparison control, plan selection and CTA routes. Decode the whole video and check actual browser playback. Do not claim physical mobile or field performance verification from a desktop viewport test.
 
-Status colors carry meaning only: a "ready" pill, a failed render, a low
-credit balance. They are never decoration.
-
-### Semantic roles
-
-`semantic` in `tokens.ts` names the roles the UI should actually reach for:
-`canvas`, `band`, `surface`, `surfaceRaised`, `border`, `borderStrong`,
-`text`, `textSecondary`, `textMuted`, `textOnAccent`, `accent`,
-`accentHover`, `accentText`, `secondary`, `focusRing`, `successText`, …
-and the `ink*` roles for dark surfaces. Retheme a role once; every surface
-follows.
-
-## Type
-
-| Role | Face | Weights | Notes |
-| --- | --- | --- | --- |
-| Display (`font.display`) | **Outfit** | 500, 600 | Geometric, matches the constructed wordmark. Headlines, large figures. Tracking −0.025em, leading 1.08–1.2. |
-| Body (`font.body`) | **Figtree** | 400, 500, 600 | Same geometric family feel, better at 13–16px. Everything else. Leading 1.6. |
-| Mono (`font.mono`) | system monospace | — | IDs, links shown as text, operator-console labels. |
-
-Both are open-source (SIL OFL). The web app self-hosts latin subsets of the
-two variable faces (`artifacts/wedding-app/public/fonts/outfit-latin-variable.woff2`
-and `figtree-latin-variable.woff2`): `@font-face` lives in
-`artifacts/wedding-app/src/index.css` with `font-display: swap`, and
-`index.html` preloads both, so no page waits on a third-party stylesheet.
-`fontImportUrl` in `tokens.ts` (Google Fonts) is kept only for surfaces that
-cannot use the app's files: the OG card renderer (`scripts/build-og.ts`) and
-the email `<link>`. Email uses the `font.email` stack and degrades to
-Helvetica/Arial when a client blocks web fonts.
-
-Scale (px, 1.25 ratio): 12, 14, 16, 18, 20, 25, 31, 39, 49, 61. Labels
-(`.eyebrow`) are 12px Figtree 600, uppercase, +0.08em tracking, muted ink.
-
-Writing style is part of the type system: sentence case everywhere, plain
-verbs, short sentences, numbers only when they are real. Buttons say what
-happens ("Start free", "Email gallery", "Create gallery").
-
-## Shape, elevation, motion
-
-- Radii: 4 (xs), 6 (sm), 8 (md: buttons, inputs), 12 (lg: cards), 20 (xl:
-  hero media, bands). Nothing is a full pill except badge counts.
-- Shadows are rare: `shadow.md` on hero media and modals, nothing on cards
-  (cards use a 1px `ivory.300` border on the canvas instead).
-- Motion: 150ms for hover, 220ms for state changes, 420ms for section
-  reveals, easing `cubic-bezier(0.16, 1, 0.3, 1)`. Transform and opacity
-  only. `prefers-reduced-motion` collapses everything to instant.
-- Focus: 2px `coral.700` outline, 3px offset, on every interactive element.
-
-## Logo
-
-The mark is the left lobe of a soft coral heart: a rounded top-left, a
-straight edge into the notch, a straight edge out to the right corner and
-down to the point, and a gentle curve back up the left side. A thin coral
-line leaves the notch and traces where the right lobe would be, ending open
-on the right, with a small two-stroke spark at its peak, top right. The
-wordmark is a lowercase monoline geometric "dreemer" built from circles and
-stems (x-height 100, ascender 150, stroke 22), matched to the original
-render's weight and spacing, so it renders identically everywhere without
-a web font. The original render lives at
-`lib/brand/assets/logo/dreemer-logo-midjourney.png`.
-
-Variants, all generated from `lib/brand/src/logo.ts`:
-
-- `dreemer-lockup-{color,ink,reversed}.svg` — mark + wordmark. Default.
-- `dreemer-icon-{color,ink,reversed}.svg` — mark alone (avatars, favicons).
-- `dreemer-wordmark-{color,ink,reversed}.svg` — text alone.
-- `color` = coral mark + ink wordmark; `ink` = everything ink; `reversed` =
-  coral mark + ivory wordmark on an ink background.
-- App icons, favicon (`.svg` and `.ico`), apple-touch-icon, maskable icon
-  and the 1200×630 OG card live beside them and are copied into
-  `artifacts/wedding-app/public/` by the same scripts.
-
-Rules: clear space equal to the mark's width on all sides; minimum lockup
-height 20px; below 32px use the simplified tile (hairline and spark replaced
-by a solid star). Never
-recolor the mark outside the three variants, never set the wordmark in a
-font, never add a tagline inside the lockup.
-
-In React use `<DreemerLogo variant="lockup|mark|wordmark" tone="color|mono" />`
-from `@/components/brand/DreemerLogo`; it reads the same geometry.
-
-## Deliberate leftovers from the rename
-
-These still say `glimpse` on purpose. Each has a safe path if the name must
-go:
-
-| Where | Why it stays | Migration path |
-| --- | --- | --- |
-| Supabase bucket defaults `glimpse` / `glimpse-public` in `artifacts/api-server/src/lib/objectStorage.ts`, `scripts/setup-supabase-storage.cjs`, `.env.example`, `railway.env.template` | Live venue photos and generated galleries sit in those buckets; renaming the default would point production at empty buckets. | Create `dreemer` / `dreemer-public` buckets, copy objects (Supabase Storage `move`/`copy` per object or `supabase storage cp`), set `SUPABASE_STORAGE_BUCKET` / `SUPABASE_PUBLIC_BUCKET` in Railway, verify `/api/readyz`, then change the defaults and delete the old buckets. |
-| The regex in `scripts/src/security-smoke.ts` that asserts the Railway template still names those buckets | Guards the row above. | Update together with the row above. |
-
-Database tables and columns never carried the old name.
+Supabase bucket names and all customer-data/auth/outreach safeguards are outside this visual redesign. Do not rename buckets or relax guards to ship the page.

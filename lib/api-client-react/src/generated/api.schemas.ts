@@ -339,6 +339,10 @@ export interface AddVenueMediaBody {
   displayOrder?: number;
 }
 
+export interface UpdateVenueMediaBody {
+  coverage: VenueMediaCoverage;
+}
+
 export type SessionSummaryStatus =
   (typeof SessionSummaryStatus)[keyof typeof SessionSummaryStatus];
 
@@ -394,6 +398,19 @@ export interface VenueDashboardResponse {
 }
 
 /**
+ * Camera direction for the preview. Signature follows the chosen theme. Only clients showing video consent send this field.
+ */
+export type CreateSessionBodyReelDirection =
+  (typeof CreateSessionBodyReelDirection)[keyof typeof CreateSessionBodyReelDirection];
+
+export const CreateSessionBodyReelDirection = {
+  signature: "signature",
+  quiet: "quiet",
+  sweeping: "sweeping",
+  candid: "candid",
+} as const;
+
+/**
  * couple_link (default) or tour_day when a coordinator starts it for the couple.
  */
 export type CreateSessionBodyCreatedVia =
@@ -405,6 +422,14 @@ export const CreateSessionBodyCreatedVia = {
 } as const;
 
 export interface CreateSessionBody {
+  /** Camera direction for the preview. Signature follows the chosen theme. Only clients showing video consent send this field. */
+  reelDirection?: CreateSessionBodyReelDirection;
+  /**
+   * Optional standing height difference in centimetres, left minus right as shown in the first together photo. Zero means equal height. Omit when unknown.
+   * @minimum -65
+   * @maximum 65
+   */
+  heightDifferenceCm?: number;
   /**
    * @minItems 2
    * @maxItems 3

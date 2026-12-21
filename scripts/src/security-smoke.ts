@@ -505,10 +505,10 @@ try {
     EMAIL_FROM: "Dreemer <noreply@examplevenue.com>",
     OPENAI_API_KEY: "sk-proj-production-like-key-123",
     GOOGLE_AI_API_KEY: "AIzaProductionLikeKey123",
-    IMAGE_MODEL: "gpt-image-2.5-sunburst",
-    IMAGE_FALLBACK_MODELS: "gpt-image-2.5-flare,gemini-3-pro-image",
+    IMAGE_MODEL: "gpt-image-2.6-sunburst",
+    IMAGE_FALLBACK_MODELS: "gpt-image-2.6-flare,gemini-3-pro-image",
     OPENAI_IMAGE_QUALITY: "high",
-    GEMINI_QUALITY_MODEL: "gemini-2.5-pro",
+    GEMINI_QUALITY_MODEL: "gemini-helium",
     GEMINI_IMAGE_SIZE: "2K",
     GALLERY_FRAME_ATTEMPTS: "4",
     GALLERY_QUALITY_GATE: "on",
@@ -598,7 +598,7 @@ try {
     GENERATED_IMAGE_MIN_SHARPNESS: "2",
     OPENAI_API_KEY: "",
     IMAGE_MODEL: "gemini-2.5-flash-image",
-    IMAGE_FALLBACK_MODELS: "gpt-image-2.5-flare",
+    IMAGE_FALLBACK_MODELS: "gpt-image-2.6-flare",
     OPENAI_IMAGE_QUALITY: "ultra",
     GEMINI_QUALITY_MODEL: "gemini-2.5-flash",
     GEMINI_IMAGE_SIZE: "2k",
@@ -647,12 +647,12 @@ try {
     "production env keeps automated quality review enabled",
   );
   assert.ok(
-    envErrors.some((error) => error.includes("must start with gpt-image-2.5-sunburst")),
+    envErrors.some((error) => error.includes("must start with gpt-image-2.6-sunburst")),
     "production env requires the precision gpt-image model first for likeness quality",
   );
   assert.ok(
     envErrors.some((error) =>
-      error.includes("gpt-image-2.5 or Gemini 3 native image models only"),
+      error.includes("supported GPT Image or Gemini image models"),
     ),
     "production env rejects lower-reference image fallbacks",
   );
@@ -1155,13 +1155,13 @@ try {
     isProductionImageModelChain: (models: readonly string[]) => boolean;
   };
   assert.equal(
-    isProductionImageModelChain(["gpt-image-2.5-sunburst", "gpt-image-2.5-flare", "gemini-3-pro-image"]),
+    isProductionImageModelChain(["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gemini-nano-banana-3"]),
     true,
-    "the shared image-chain policy accepts gpt-image-2.5-sunburst first with supported fallbacks",
+    "the shared image-chain policy accepts gpt-image-2.6-sunburst first with supported fallbacks",
   );
   for (const chain of [
-    ["gemini-3-pro-image", "gpt-image-2.5-sunburst"],
-    ["gpt-image-2.5-sunburst", "gemini-2.5-flash-image"],
+    ["gemini-3-pro-image", "gpt-image-2.6-sunburst"],
+    ["gpt-image-2.6-sunburst", "gemini-2.5-flash-image"],
     ["gpt-image-1"],
   ]) {
     assert.equal(
@@ -1469,6 +1469,11 @@ try {
   );
   assert.match(
     galleryQaSource,
+    /summarizeQaAttemptCounts\(report\.renderAttempts\)[\s\S]*renderAttempts: \[\][\s\S]*appendQaAttempt\(report\.renderAttempts, attempt\)[\s\S]*catch \(err\)[\s\S]*report\.summary = summarizeQa\(report\)/s,
+    "QA summary and failure reports retain the run-wide attempt log, including failed scenes",
+  );
+  assert.match(
+    galleryQaSource,
     /createHash\("sha256"\)\.update\(buffer\)\.digest\("hex"\)[\s\S]*couple: coupleRefs\.map[\s\S]*sha256: ref\.sha256[\s\S]*venue: venueRefs\.map[\s\S]*sha256: ref\.sha256/s,
     "gallery QA harness records SHA-256 fingerprints for agentic QA evidence",
   );
@@ -1718,6 +1723,11 @@ try {
   );
   assert.match(
     venuesRoute,
+    /createUpdateVenueMediaHandler[\s\S]*authorizeVenue: requireOrgVenue[\s\S]*await deps\.authorizeVenue\(req, res, params\.data\.slug\)[\s\S]*if \(!venue\) return;[\s\S]*deps\.updateCoverage\(venue\.id, params\.data\.mediaId, body\.data\.coverage\)[\s\S]*router\.patch\("\/venues\/:slug\/media\/:mediaId", createUpdateVenueMediaHandler\(\)\)/s,
+    "photo retag route binds the Clerk/organization/origin guard before its scoped update",
+  );
+  assert.match(
+    venuesRoute,
     /DELETE \/venues\/:slug\/media\/:mediaId \(owner session\)[\s\S]*select\(\)[\s\S]*eq\(venueMediaTable\.venueId, venue\.id\)[\s\S]*deleteObjectEntity\(media\.objectKey\)[\s\S]*delete\(venueMediaTable\)/s,
     "venue media deletion removes the backing storage object before deleting the database row",
   );
@@ -1794,6 +1804,10 @@ try {
     const grants: Array<{ amount: number; eventId: string }> = [];
     let failNextLookup = false;
     const store = {
+      async retrieveCharge() { throw new Error("unexpected risk lookup in billing smoke"); },
+      async retrieveInvoice() { throw new Error("unexpected risk lookup in billing smoke"); },
+      async listPaidInvoiceIds() { return []; },
+      async recordRiskReview() { throw new Error("unexpected risk write in billing smoke"); },
       async recordStripeEvent(event: { id: string }) {
         if (recorded.has(event.id)) return false;
         recorded.add(event.id);
@@ -2118,8 +2132,8 @@ try {
   process.env.NODE_ENV = "test";
   assert.deepEqual(
     configuredImageModels(),
-    ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare", "gemini-3-pro-image"],
-    "default image model chain leads with gpt-image-2.5-sunburst and keeps Gemini as a fallback",
+    ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gemini-nano-banana-3"],
+    "default image model chain leads with gpt-image-2.6-sunburst and keeps Gemini as a fallback",
   );
 
   process.env.IMAGE_MODEL = "new-style-primary";
@@ -2260,10 +2274,10 @@ try {
     "Gemini image prompt includes hard identity, venue coverage, and compositing constraints",
   );
 
-  // --- OpenAI gpt-image-2.5 primary renderer -------------------------------
+  // --- OpenAI gpt-image-2.6 primary renderer -------------------------------
   process.env.OPENAI_API_KEY = "sk-test-openai-key";
   process.env.OPENAI_API_BASE_URL = "https://mock-openai.invalid/v1";
-  process.env.IMAGE_MODELS = "gpt-image-2.5-sunburst";
+  process.env.IMAGE_MODELS = "gpt-image-2.6-sunburst";
 
   const openAiFetchCalls: string[] = [];
   let openAiForm: FormData | null = null;
@@ -2299,8 +2313,8 @@ try {
   });
   assert.equal(
     openAiRendered.model,
-    "gpt-image-2.5-sunburst",
-    "gpt-image-2.5-sunburst is the model recorded against the rendered frame",
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-sunburst is the model recorded against the rendered frame",
   );
   assert.equal(
     openAiRendered.buffer.equals(generated),
@@ -2315,7 +2329,7 @@ try {
 
   const submittedForm = openAiForm as FormData | null;
   assert.ok(submittedForm, "gpt-image requests send a multipart form body");
-  assert.equal(submittedForm?.get("model"), "gpt-image-2.5-sunburst");
+  assert.equal(submittedForm?.get("model"), "gpt-image-2.6-sunburst");
   assert.equal(submittedForm?.get("size"), "1536x1536", "1:1 scenes render at 1536x1536");
   assert.equal(submittedForm?.get("quality"), "high");
   assert.equal(

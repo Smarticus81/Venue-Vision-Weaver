@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
+import { appendQaAttempt, summarizeQaAttemptCounts, type QaRenderAttempt } from "../tools/galleryQaEvidence.js";
 
 // The db package builds a lazy pg Pool at import time; no connection is ever
 // opened by these tests (every collaborator is stubbed), but the module
@@ -45,6 +46,7 @@ const goodReport: GalleryQualityReport = {
   partnerOneLikenessScore: 0.9,
   partnerTwoLikenessScore: 0.9,
   partnerIdentitySeparation: true,
+  heightConsistent:true, anatomyConsistent:true, architectureConsistent:true, motionConsistent:true,
   venueScore: 0.9,
   compositionScore: 0.9,
   exactlyTwoPartners: true,
@@ -56,13 +58,13 @@ const goodReport: GalleryQualityReport = {
 };
 const belowTargetReport: GalleryQualityReport = { ...goodReport, partnerTwoLikenessScore: 0.7, pass: false };
 
-function stillResult(model = "gpt-image-2.5-sunburst") {
+function stillResult(model = "gpt-image-2.6-sunburst") {
   return {
     buffer: Buffer.from(`frame-${model}`),
     model,
-    primaryModel: "gpt-image-2.5-sunburst",
-    fallbackUsed: model !== "gpt-image-2.5-sunburst",
-    fallbackFrom: model !== "gpt-image-2.5-sunburst" ? [{ model: "gpt-image-2.5-sunburst", reason: "http_503" }] : [],
+    primaryModel: "gpt-image-2.6-sunburst",
+    fallbackUsed: model !== "gpt-image-2.6-sunburst",
+    fallbackFrom: model !== "gpt-image-2.6-sunburst" ? [{ model: "gpt-image-2.6-sunburst", reason: "http_503" }] : [],
     size: "1344x1792",
     quality: "high",
     usage: { inputTokens: 1000, outputTokens: 4000 },
@@ -83,7 +85,7 @@ function stubDeps(overrides: Partial<GalleryRunDeps> = {}) {
     recordFallback: async (input: unknown) => {
       fallbacks.push(input);
     },
-    primaryModel: () => "gpt-image-2.5-sunburst",
+    primaryModel: () => "gpt-image-2.6-sunburst",
     now: () => (clock += 250),
     ...overrides,
   } as GalleryRunDeps;
@@ -91,7 +93,7 @@ function stubDeps(overrides: Partial<GalleryRunDeps> = {}) {
 }
 
 function qualityError(report: GalleryQualityReport) {
-  return new GalleryQualityError("missed", report, { buffer: Buffer.from("x"), mimeType: "image/jpeg" }, "gpt-image-2.5-sunburst");
+  return new GalleryQualityError("missed", report, { buffer: Buffer.from("x"), mimeType: "image/jpeg" }, "gpt-image-2.6-sunburst");
 }
 
 /* ------------------------------------------------------- reference order */
@@ -137,7 +139,7 @@ test("blocked content fails the scene after exactly one render attempt", async (
   const { deps, attempts } = stubDeps({
     generateStill: async () => {
       renders += 1;
-      throw new StillImageBlockedError("blocked", "gpt-image-2.5-sunburst");
+      throw new StillImageBlockedError("blocked", "gpt-image-2.6-sunburst");
     },
   });
   await assert.rejects(
@@ -181,7 +183,7 @@ test("a frame the judge scores below target is re-rendered with targeted guidanc
   const { deps, attempts, fallbacks } = stubDeps({
     generateStill: async (params) => {
       prompts.push(params.prompt);
-      return stillResult(prompts.length === 1 ? "gpt-image-2.5-sunburst" : "gpt-image-2.5-flare");
+      return stillResult(prompts.length === 1 ? "gpt-image-2.6-sunburst" : "gpt-image-2.6-flare");
     },
     judgeFrame: async () => {
       judged += 1;
@@ -194,7 +196,7 @@ test("a frame the judge scores below target is re-rendered with targeted guidanc
     deps,
   );
   assert.equal(result.attempts, 2);
-  assert.equal(result.model, "gpt-image-2.5-flare");
+  assert.equal(result.model, "gpt-image-2.6-flare");
   assert.equal(result.fallbackUsed, true);
   assert.ok(prompts[1]!.includes("QUALITY RETRY CORRECTION"));
   assert.deepEqual(
@@ -219,7 +221,7 @@ test("provider timeouts are logged as timeouts and the best below-target frame s
           body: "",
           retryWithFallbackModel: true,
           timedOut: true,
-          model: "gpt-image-2.5-flare",
+          model: "gpt-image-2.6-flare",
         });
       }
       return stillResult();
@@ -233,11 +235,11 @@ test("provider timeouts are logged as timeouts and the best below-target frame s
     deps,
   );
   assert.equal(result.judgeStatus, "below_target");
-  assert.ok(attempts.some((a) => a.outcome === "timeout" && a.model === "gpt-image-2.5-flare"));
+  assert.ok(attempts.some((a) => a.outcome === "timeout" && a.model === "gpt-image-2.6-flare"));
   assert.equal(attempts.length, 4, "GALLERY_FRAME_ATTEMPTS defaults to four render attempts");
 });
 
-test("the session deadline aborts the render loop without logging a bogus attempt", async () => {
+test("the session deadline records an interrupted call without inventing usage", async () => {
   const controller = new AbortController();
   const { deps, attempts } = stubDeps({
     generateStill: async (params) => {
@@ -253,7 +255,9 @@ test("the session deadline aborts the render loop without logging a bogus attemp
     ),
     SessionDeadlineError,
   );
-  assert.equal(attempts.length, 0);
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0]!.errorClass, "session_aborted");
+  assert.equal(attempts[0]!.outputTokens, undefined);
 });
 
 /* ----------------------------------------------------------- semaphore */
@@ -316,7 +320,7 @@ function runDeps(store: GalleryStore, overrides: Partial<GalleryRunDeps> = {}) {
       polish: async (raw: Buffer) => Buffer.concat([Buffer.from("polished:"), raw]),
       buildReel: async (slides: Buffer[]) => {
         reelInputs.push(slides);
-        return Buffer.from("reel");
+        return {reel: Buffer.from("reel"), model: "slideshow"};
       },
       slots: new Semaphore(4),
       ...overrides,
@@ -684,17 +688,93 @@ test("a failed send falls back to the owner, and unjudged or sample galleries ar
 
 /* ------------------------------------------------------------ telemetry */
 
+test("QA retains attempts from a thrown scene, independently of completed frames", async () => {
+  const log: QaRenderAttempt[] = [];
+  const { deps } = stubDeps({
+    judgeFrame: async () => { throw qualityError({ ...goodReport, exactlyTwoPartners: false, pass: false }); },
+    recordAttempt: async (input) => { appendQaAttempt(log, input); },
+  });
+  await assert.rejects(renderGalleryFrameWithQuality(
+    { sessionId: 7, scene, style, sceneIndex: 0, coupleBuffers: [ref, ref], venueBuffers: [ref] }, deps,
+  ));
+  assert.ok(log.length > 0, "failed scenes must not lose their generated images");
+  assert.ok(log.every((attempt) => attempt.outcome === "rejected" && !("sessionId" in attempt)));
+  const persisted = JSON.parse(JSON.stringify({ frames: [], renderAttempts: log }));
+  assert.deepEqual(summarizeQaAttemptCounts(persisted.renderAttempts), {
+    totalAttempts: log.length, maxAttemptsOnFrame: log.length,
+  });
+  appendQaAttempt(log, { sessionId: 7, sceneId: "another-scene", attempt: 1, model: "test", outcome: "blocked" });
+  assert.equal(summarizeQaAttemptCounts(log).totalAttempts, log.length);
+  assert.equal(summarizeQaAttemptCounts(log).maxAttemptsOnFrame, log.length - 1);
+  assert.deepEqual(summarizeQaAttemptCounts([]), { totalAttempts: 0, maxAttemptsOnFrame: 0 });
+});
+
+test("cancellation records the interrupted provider attempt without retrying", async () => {
+  const controller = new AbortController();
+  const reason = new Error("session cancelled");
+  let renders = 0;
+  const { deps, attempts } = stubDeps({ generateStill: async () => {
+    renders++;
+    controller.abort(reason);
+    throw reason;
+  } });
+  await assert.rejects(renderGalleryFrameWithQuality(
+    { sessionId: 7, scene, style, sceneIndex: 0, coupleBuffers: [ref, ref], venueBuffers: [ref], signal: controller.signal }, deps,
+  ), (err) => err === reason);
+  assert.equal(renders, 1);
+  assert.deepEqual(attempts.map((a) => [a.outcome, a.errorClass]), [["timeout", "session_aborted"]]);
+});
+
+test("images returned before cancellation retain cost evidence without usage tokens", async () => {
+  for (const cancelAt of ["render", "judge-throw", "judge-return"] as const) {
+    const controller = new AbortController();
+    const reason = new Error("session cancelled");
+    let renders = 0;
+    let judges = 0;
+    const { deps, attempts } = stubDeps({
+      generateStill: async () => {
+        renders++;
+        if (cancelAt === "render") controller.abort(reason);
+        return { ...stillResult(), usage: null };
+      },
+      judgeFrame: async () => {
+        judges++;
+        controller.abort(reason);
+        if (cancelAt === "judge-throw") throw reason;
+        return goodReport;
+      },
+    });
+    await assert.rejects(renderGalleryFrameWithQuality(
+      { sessionId: 7, scene, style, sceneIndex: 0, coupleBuffers: [ref, ref], venueBuffers: [ref], signal: controller.signal }, deps,
+    ), (err) => err === reason);
+    assert.equal(renders, 1);
+    assert.equal(judges, cancelAt === "render" ? 0 : 1);
+    assert.equal(attempts.length, 1);
+    const attempt = attempts[0]!;
+    assert.equal(attempt.errorClass, "aborted_after_render");
+    assert.equal(attempt.outcome, "timeout");
+    const cost = summarizeRenderCost([{
+      ...attempt, fallbackUsed: attempt.fallbackUsed ?? false,
+      inputTokens: attempt.inputTokens ?? null, outputTokens: attempt.outputTokens ?? null,
+      latencyMs: attempt.latencyMs ?? null,
+    }], { RENDER_PRICE_GPT_IMAGE_2_6_SUNBURST: "0.25" });
+    assert.equal(cost.billableImages, 1);
+    assert.equal(cost.costUsd, 0.25);
+    assert.equal(cost.acceptedFrames, 0);
+  }
+});
+
 test("render cost uses configured per-image prices and counts only images the provider returned", () => {
-  assert.equal(renderPriceEnvKey("gpt-image-2.5-sunburst"), "RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST");
-  const env = { RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST: "0.25", RENDER_PRICE_GPT_IMAGE_2_5_FLARE: "0.1" };
+  assert.equal(renderPriceEnvKey("gpt-image-2.6-sunburst"), "RENDER_PRICE_GPT_IMAGE_2_6_SUNBURST");
+  const env = { RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST: "0.25", RENDER_PRICE_GPT_IMAGE_2_6_SUNBURST: "0.25", RENDER_PRICE_GPT_IMAGE_2_6_FLARE: "0.1" };
   assert.equal(renderUnitPriceUsd("gpt-image-2.5-sunburst-2026-09-08", env), 0.25, "dated snapshots use the alias price");
-  assert.equal(renderUnitPriceUsd("gemini-3-pro-image", env), null);
+  assert.equal(renderUnitPriceUsd("gemini-nano-banana-3", env), null);
 
   const row = (sceneId: string, attempt: number, model: string, outcome: string, outputTokens: number | null = 4000) => ({
     sceneId,
     attempt,
     model,
-    fallbackUsed: model !== "gpt-image-2.5-sunburst",
+    fallbackUsed: model !== "gpt-image-2.6-sunburst",
     inputTokens: 1000,
     outputTokens,
     latencyMs: 30_000,
@@ -702,11 +782,11 @@ test("render cost uses configured per-image prices and counts only images the pr
   });
   const summary = summarizeRenderCost(
     [
-      row("portrait-vertical", 1, "gpt-image-2.5-sunburst", "accepted"),
-      row("intimate-moment", 1, "gpt-image-2.5-sunburst", "rejected"),
-      row("intimate-moment", 2, "gpt-image-2.5-flare", "accepted"),
-      row("grand-venue", 1, "gpt-image-2.5-sunburst", "timeout", null),
-      row("grand-venue", 2, "gemini-3-pro-image", "accepted"),
+      row("portrait-vertical", 1, "gpt-image-2.6-sunburst", "accepted"),
+      row("intimate-moment", 1, "gpt-image-2.6-sunburst", "rejected"),
+      row("intimate-moment", 2, "gpt-image-2.6-flare", "accepted"),
+      row("grand-venue", 1, "gpt-image-2.6-sunburst", "timeout", null),
+      row("grand-venue", 2, "gemini-nano-banana-3", "accepted"),
     ],
     env,
   );
@@ -718,8 +798,12 @@ test("render cost uses configured per-image prices and counts only images the pr
   assert.equal(summary.failedAttempts, 1);
   assert.equal(summary.costUsd, 0.6);
   assert.equal(summary.costComplete, false);
-  assert.deepEqual(summary.unpricedModels, ["gemini-3-pro-image"]);
-  assert.equal(summarizeRenderCost([row("a", 1, "gpt-image-2.5-sunburst", "accepted")], {}).costUsd, null, "no price, no invented cost");
+  assert.deepEqual(summary.unpricedModels, ["gemini-nano-banana-3"]);
+  assert.equal(summarizeRenderCost([row("a", 1, "gpt-image-2.6-sunburst", "accepted")], {}).costUsd, null, "no price, no invented cost");
+  const afterRenderErrors = ["judge_error", "judge_unavailable", "aborted_after_render"].map((errorClass) => ({
+    ...row("a", 1, "gpt-image-2.6-sunburst", "error", null), errorClass,
+  }));
+  assert.equal(summarizeRenderCost(afterRenderErrors, env).billableImages, 3, "returned images count even without token usage");
 });
 
 /* ---------------------------------------------------------------- reel */
@@ -757,4 +841,58 @@ test("the title card letters the venue name as paths, with no font dependency", 
   const doubled = await sharp((await buildReelTitleCard({ venueName: "Willow & Stone" }, 2))!).metadata();
   assert.deepEqual([doubled.width, doubled.height], [2560, 1440]);
   assert.equal(await buildReelTitleCard({ venueName: "  " }), null);
+});
+
+test("directed sessions keep height tied to photo one and share only a checked wardrobe", async () => {
+  const { store } = memoryStore();
+  const wardrobe = Buffer.concat([Buffer.from("polished:"), stillResult().buffer]);
+  let rendered = 0;
+  let judged = 0;
+  let reel = false;
+  const { deps } = runDeps(store, {
+    slots: new Semaphore(1),
+    generateStill: async (input) => {
+      assert.match(input.prompt, /RIGHT.+15 cm taller/);
+      assert.match(input.prompt, /Never add doors/);
+      assert.deepEqual(input.wardrobe, rendered === 0 ? undefined : wardrobe);
+      if (!rendered++) assert.match(input.prompt, /standing head to toe/);
+      return stillResult();
+    },
+    judgeFrame: async input => {
+      assert.equal(input.heightDifferenceCm, -15);
+      assert.deepEqual(input.wardrobe, judged++ === 0 ? undefined : wardrobe);
+      return goodReport;
+    },
+    buildReel: async (_slides, _name, _signal, review) => {
+      assert.equal(review.consent, true);
+      assert.equal(review.settings?.direction,"candid");
+      assert.equal(review.settings?.heightDifferenceCm,-15);
+      assert.deepEqual(review.passed, [true,true,true,true]);
+      assert.deepEqual(review.venueReferenceIndexes,[[0],[0],[0],[0]]);
+      reel=true;
+      return {reel:Buffer.from("reel"),model:"slideshow"};
+    }
+  });
+  let uploads=0;
+  await processGallerySession({
+    session:{...session, consentAt:new Date(),reelDirection:"candid",heightDifferenceCm:-15},
+    style, coupleBuffers:[ref,ref],venueBuffers:[ref],
+    uploadBuffer:async()=>"/objects/uploads/test-"+(++uploads)
+  },deps);
+  assert.equal(rendered,4);
+  assert.equal(judged,4);
+  assert.ok(reel);
+});
+
+test("a high-scoring invented venue does not displace a safe fallback", async () => {
+  let checks = 0;
+  const { deps } = stubDeps({
+    judgeFrame: async () => {
+      throw qualityError(++checks === 1 ? belowTargetReport : {...goodReport, architectureConsistent:false,pass:false});
+    }
+  });
+  const result = await renderGalleryFrameWithQuality(
+    {sessionId:7,scene,style,sceneIndex:0,coupleBuffers:[ref,ref],venueBuffers:[ref]},deps);
+  assert.equal(result.judgeStatus,"below_target");
+  assert.equal(result.qualityReport?.architectureConsistent,true);
 });
