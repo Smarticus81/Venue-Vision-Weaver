@@ -1,6 +1,6 @@
 /*
  * Visual samples for the couple's style cards. Each image is the same
- * committed AI sample frame (public/brand/frame-golden-hour.webp) graded the
+ * committed digital sample frame (public/brand/frame-golden-hour.webp) graded the
  * way the style reads, so couples compare looks rather than different
  * photos. They are labelled as example looks wherever they appear; the
  * couple's own gallery is rendered from their photos at their venue.

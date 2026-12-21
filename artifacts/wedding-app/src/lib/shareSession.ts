@@ -1,7 +1,7 @@
 /*
  * Couple share-page helpers: the share link, the venue's date CTA, gallery
  * funnel events, the "who made this gallery" marker, and the pairing of each
- * AI still with the real venue photo it was imagined from.
+ * digital still with the real venue photo it was imagined from.
  *
  * Pure functions take their browser dependencies as arguments so the node
  * test suite (shareSession.test.ts) can exercise them without a DOM.

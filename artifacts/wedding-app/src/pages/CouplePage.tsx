@@ -682,7 +682,7 @@ export default function CouplePage() {
       venue={venue}
       mainRef={mainRef}
       mainClassName="cp-main"
-      footerNote="Images are AI previews made from your photos and the venue's own photos."
+      footerNote="Glimpse digitally creates each scene from your photos and the venue’s photos."
     >
       {step <= 3 ? <StepProgress step={step - 1} /> : null}
       <div className="cp-step" key={step}>
@@ -825,7 +825,7 @@ function PhotoStep({
     <section className="cp-panel" aria-labelledby="photos-heading">
       <header className="cp-panel__head">
         <h1 id="photos-heading">Your day at {venue.name}</h1>
-        <p className="cp-lede">Get four AI images and a short reel, free from {venue.name}.</p>
+        <p className="cp-lede">Get four wedding previews and a short reel, free from {venue.name}.</p>
         <p>Choose 2 or 3 clear photos. Start with one together, then add portraits with distinct angles or expressions.</p>
         {restoredDraft ? (
           <p className="cp-note" role="status">
@@ -1184,8 +1184,8 @@ function DetailsStep({
             data-testid="couple-consent"
           />
           <span>
-            <strong>We both agree.</strong> We're both in these photos, and we're both happy for them to be used
-            to make AI images and a video of us at {venue.name}. They're used for this gallery only.{" "}
+            <strong>We both agree.</strong> We're both in these photos and agree to let Glimpse use them
+            to digitally create images and a video of us at {venue.name}. They're used for this gallery only.{" "}
             <Link href="/privacy">Details</Link>
           </span>
         </label>

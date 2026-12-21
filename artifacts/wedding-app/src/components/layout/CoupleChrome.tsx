@@ -36,7 +36,7 @@ export function CoupleChrome({
   children: ReactNode;
   mainRef?: Ref<HTMLElement>;
   mainClassName?: string;
-  /** Extra footer line, e.g. the AI-preview disclosure. */
+  /** Extra footer line, e.g. the digital preview disclosure. */
   footerNote?: ReactNode;
 }) {
   const thumb = venue?.media?.[0]?.objectKey;

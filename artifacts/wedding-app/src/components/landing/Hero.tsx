@@ -29,7 +29,7 @@ function SampleGallery() {
         }}
       >
         <DialogTitle>Wedding previews</DialogTitle>
-        <DialogDescription>AI examples from different spaces</DialogDescription>
+        <DialogDescription>Digitally created examples from different spaces</DialogDescription>
         <img src={frame.src} alt={frame.alt} />
         <div>
           <button type="button" aria-label="Previous image" onClick={() => move(-1)}>
@@ -82,7 +82,7 @@ export function Hero({ trial }: { trial: TrialConfig }) {
           Their wedding.
         </h1>
         <p>
-          Give couples four AI wedding photos, a personal reel and a link to check their date.
+          Give couples four wedding previews, a personal reel and a link to check their date.
         </p>
         <div className="gv-actions">
           <Link
@@ -100,7 +100,7 @@ export function Hero({ trial }: { trial: TrialConfig }) {
         </small>
       </div>
       <div className="gv-caption page-width">
-        <span>AI preview &nbsp; / &nbsp; Villa terrace</span>
+        <span>Digital preview &nbsp; / &nbsp; Villa terrace</span>
         <div role="group" aria-label="Compare the venue before and after">
           {scenes.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={active === id} onClick={() => setActive(id)}>

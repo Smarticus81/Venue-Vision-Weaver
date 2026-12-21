@@ -32,7 +32,7 @@ test("buildTourCardSvg embeds the QR, the link and the generated preview label",
   assert.ok(svg.includes("Willow &amp; Oak"));
   assert.ok(svg.includes("www.dreemer.co/preview/willow-oak"));
   assert.ok(svg.includes('<path d="M0 0h1v1H0z"/>'));
-  assert.ok(svg.includes("generated preview, imagined at Willow &amp; Oak"));
+  assert.ok(svg.includes("digital preview of your wedding at Willow &amp; Oak"));
   assert.ok(!svg.includes("<Willow"));
   assert.match(svg, /scale\(26\.2069\)/);
 });

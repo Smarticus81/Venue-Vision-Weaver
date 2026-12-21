@@ -428,7 +428,7 @@ function GalleryView({
       eyebrow="Your preview at"
       action={cta ? <DateCtaLink cta={cta} compact onClick={() => track("cta_click")} testId="venue-cta-header" /> : null}
       mainClassName="gs-main"
-      footerNote={`Every image here is an AI preview, imagined at ${venueName} from the couple's photos and the venue's own photos.`}
+      footerNote={`Glimpse digitally created these wedding scenes from photos of the couple and ${venueName}.`}
     >
       <div className="gs-page" data-testid="gallery-view" data-has-sticky={!!cta}>
         <section className="gs-hero">
@@ -438,10 +438,10 @@ function GalleryView({
               <MotionReel src={reelSrc} poster={shareAssetUrl(stills[0]!.objectKey, token)} venueName={venueName} />
             ) : (
               <button type="button" className="gv-enlarge" aria-label="Open full image" onClick={() => setLightbox(selected ?? 0)}>
-                <img src={shareAssetUrl(activeStill.objectKey, token)} alt={`AI preview of the two of you at ${venueName}`} />
+                <img src={shareAssetUrl(activeStill.objectKey, token)} alt={`Digital preview of the two of you at ${venueName}`} />
               </button>
             )}
-            <span className="gs-tag">AI preview, imagined at {venueName}</span>
+            <span className="gs-tag">Digital preview at {venueName}</span>
           </div>
           <div className="gv-frames" role="group" aria-label="Your gallery">
             {reelSrc && <button type="button" aria-pressed={selected === null} onClick={() => setSelected(null)}>Reel</button>}
@@ -506,8 +506,8 @@ function GalleryView({
                   aria-label={`Open image ${i + 1} of ${stills.length}${name ? `, ${name}` : ""}`}
                   data-testid={`gallery-still-${i}`}
                 >
-                  <img src={src} alt={`AI preview of the couple at ${venueName}${name ? `: ${name.toLowerCase()}` : ""}`} loading={i === 0 ? "eager" : "lazy"} />
-                  <span className="gs-tag">AI preview, imagined at {venueName}</span>
+                  <img src={src} alt={`Digital preview of the couple at ${venueName}${name ? `: ${name.toLowerCase()}` : ""}`} loading={i === 0 ? "eager" : "lazy"} />
+                  <span className="gs-tag">Digital preview at {venueName}</span>
                 </button>
                 {real && venue ? (
                   <div className="gs-pair__real">
@@ -634,10 +634,10 @@ function Lightbox({
         <DialogTitle className="sr-only">
           Image {(index ?? 0) + 1} of {count}
         </DialogTitle>
-        <DialogDescription className="sr-only">AI preview, imagined at {venueName}. Swipe or use the arrow keys.</DialogDescription>
+        <DialogDescription className="sr-only">Digital preview at {venueName}. Swipe or use the arrow keys.</DialogDescription>
         {current ? (
           <div className="gs-lightbox__stage" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
-            <img src={src} alt={`AI preview of the couple at ${venueName}`} draggable={false} />
+            <img src={src} alt={`Digital preview of the couple at ${venueName}`} draggable={false} />
           </div>
         ) : null}
         <div className="gs-lightbox__bar">
@@ -646,7 +646,7 @@ function Lightbox({
           </button>
           <p>
             {(index ?? 0) + 1} / {count}
-            {name ? ` · ${name}` : ""} · AI preview, imagined at {venueName}
+            {name ? ` · ${name}` : ""} · Digital preview at {venueName}
           </p>
           <a href={src} download onClick={onDownload} aria-label="Save this image">
             <Download size={18} />

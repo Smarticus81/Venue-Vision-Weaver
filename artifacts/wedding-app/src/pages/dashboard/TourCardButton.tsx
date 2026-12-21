@@ -9,7 +9,7 @@ import type { DashboardContext } from "./types";
 
 /**
  * Builds the printable tour card (venue name, QR to the couple link, plain
- * instructions, the AI-preview line) in the browser, downloads it as a PNG,
+ * instructions, the digital preview line) in the browser, downloads it as a PNG,
  * then records the download so the checklist and the funnel know.
  */
 export function TourCardButton({

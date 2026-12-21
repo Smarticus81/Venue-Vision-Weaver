@@ -282,7 +282,7 @@ async function galleryMetaTags(shareToken: string): Promise<string | null> {
     const coupleName = session.coupleName || "The couple";
     const venueName = venue ? venue.name : "the venue";
     const title = `${coupleName} at ${venueName} · Glimpse Venue`;
-    const description = `AI preview: ${coupleName} imagined at ${venueName}, made with Glimpse Venue.`;
+    const description = `A digital wedding preview of ${coupleName} at ${venueName}, made with Glimpse Venue.`;
 
     tags = galleryOpenGraphTags({
       title,
@@ -294,7 +294,7 @@ async function galleryMetaTags(shareToken: string): Promise<string | null> {
               `/api/storage${thumbnailAsset.objectKey}?shareToken=${encodeURIComponent(shareToken)}`,
             ),
           }
-        : { imageUrl: absoluteUrl("/brand/venue-social.jpg"), imageWidth: 1200, imageHeight: 630 }),
+        : { imageUrl: absoluteUrl("/brand/venue-social.jpg?v=2"), imageWidth: 1200, imageHeight: 630 }),
     });
   }
 

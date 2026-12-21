@@ -88,7 +88,6 @@ export const BANNED_PHRASES = [
   "proven to",
   "studies show",
   "industry-leading",
-  "ai-powered",
   "solution",
   "limited time",
   "act now",
@@ -179,6 +178,9 @@ export function validateCopy(draft: CopyDraft, input: CopyInput): string[] {
   const exclamations = (draft.body.match(/!/g) ?? []).length;
   if (exclamations > COPY_RULES.maxExclamations) violations.push("body has too many exclamation marks");
   const lower = `${draft.body} ${subjects.join(" ")}`.toLowerCase();
+  if (/\b(?:ai|artificial[\s-]+intelligence)\b/i.test(lower)) {
+    violations.push("describe the wedding preview directly");
+  }
   for (const phrase of BANNED_PHRASES) {
     if (lower.includes(phrase)) violations.push(`uses "${phrase}"`);
   }

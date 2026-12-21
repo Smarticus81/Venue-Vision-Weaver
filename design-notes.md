@@ -1119,3 +1119,11 @@ header. The venue name leads on couple pages, with a small Glimpse Venue
 credit below. The footer opens gallery recovery, pricing and privacy. The
 former company directory redirects to the venue homepage. Corporate
 attribution stays in the privacy notice. Venue QR links remain unchanged.
+
+## Wedding preview terminology
+
+Use “digital preview” on sample imagery, gallery labels, tour cards and the
+reel. Explain how the couple’s photos and venue references are combined at
+consent. Keep processor names, possible inaccuracies and retention visible.
+Only the current product belongs in the public asset tree. The retired
+walkthroughs and their screenshots are kept in lib/brand/assets/legacy-demos.

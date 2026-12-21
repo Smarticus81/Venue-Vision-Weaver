@@ -2,7 +2,7 @@ import { SiteHeader, SiteFooter } from "@/components/layout/SiteChrome";
 import { usePublicConfig } from "@/lib/publicConfig";
 
 /*
- * /privacy: how Glimpse Venue handles couple photos, venue photos and AI previews.
+ * /privacy: how Glimpse Venue handles couple photos, venue photos and digital previews.
  * Plain words, specific commitments only. Figures (retention window, contact
  * address) come from the public config so this page never drifts from what
  * the product actually does.
@@ -23,16 +23,16 @@ export default function PrivacyPage() {
       <SiteHeader />
       <main id="main-content" className="prose-page page-width">
         <header className="page-intro">
-          <p className="eyebrow">Privacy &amp; AI previews</p>
+          <p className="eyebrow">Privacy &amp; photo use</p>
           <h1>How Glimpse Venue handles photos</h1>
           <p>
-            Your photos and the venue’s images are used to create a private gallery with four AI images and a
+            Your photos and the venue’s images are used to create a private gallery with four wedding previews and a
             short reel.
           </p>
         </header>
 
         <nav aria-label="On this page" className="page-toc">
-          <a href="#ai-previews">AI previews</a>
+          <a href="#previews">How previews are made</a>
           <a href="#consent">Consent</a>
           <a href="#retention">Retention</a>
           <a href="#rights">Who owns the images</a>
@@ -42,8 +42,8 @@ export default function PrivacyPage() {
           <a href="#delete">Deleting your data</a>
         </nav>
 
-        <section id="ai-previews">
-          <h2>Every generated image is an AI preview</h2>
+        <section id="previews">
+          <h2>How we create digital previews</h2>
           <p>
             Glimpse Venue is a Dreemer Inc. product. We use OpenAI and Google to generate and check previews from
             your photos and the venue’s images. Google can turn up to two checked gallery images into short video

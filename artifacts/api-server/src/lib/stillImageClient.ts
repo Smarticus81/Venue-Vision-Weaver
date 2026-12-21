@@ -952,7 +952,7 @@ export function describeGalleryFailure(err: unknown): GalleryFailure {
 
   const e = err as { status?: number; timedOut?: boolean } | null;
   const message = rawDetail(err);
-  const provider = /openai|gpt-image/i.test(message) ? "OpenAI" : /gemini|google/i.test(message) ? "Google AI" : "image provider";
+  const provider = /openai|gpt-image/i.test(message) ? "OpenAI" : /gemini|google/i.test(message) ? "Google Gemini" : "image provider";
 
   if (e?.timedOut || isAbortOrTimeoutError(err) || /timed? ?out|did not answer within/i.test(message)) {
     return withDetail("timeout", COUPLE_MESSAGES.timeout, err);

@@ -86,7 +86,7 @@ export function renderNoscriptShell(config: PublicConfig, path: string): string 
     const money = (amount: number) => escapeHtml(formatMoney(amount, pricing.currency));
     parts.push(`<h1>Turn tours into bookings.</h1>`);
     parts.push(
-      `<p>Glimpse Venue gives each touring couple a private gallery of AI wedding images, a short reel and a direct link to ask about dates.</p>`,
+      `<p>Glimpse Venue gives each touring couple a private gallery of digital wedding previews, a short reel and a direct link to ask about dates.</p>`,
     );
     const priceItems = [
       `<li>Starter ${money(pricing.starterMonthly)} a month, ${pricing.starterCredits} galleries</li>`,

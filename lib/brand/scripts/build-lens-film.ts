@@ -8,7 +8,7 @@ import { lockupSvg } from "../src/logo.js";
 import { semantic } from "../src/tokens.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const media = path.join(root, "artifacts/wedding-app/public/brand");
+const media = path.join(root, "lib/brand/assets/legacy-demos");
 const temp = path.join(root, "qa-output/lens-film");
 await mkdir(temp, { recursive: true });
 const logo = lockupSvg().replace("<svg ", '<svg x="64" y="50" width="230" height="34" ');

@@ -34,6 +34,27 @@ try {
     await page.addStyleTag({ content: `body{color:${color}}` });
     await page.screenshot({ path: asset(`brand/venue-lockup-${tone}.png`), omitBackground: true });
   }
+
+  // Render the social card as HTML so the image stays in sync with the website typography.
+  const card = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  const data = (file: string) => readFileSync(asset("brand/" + file)).toString("base64");
+  await card.setContent(`<style>
+    @font-face {font-family:Figtree;src:url("${fontUrl("figtree-latin-variable")}") format("woff2");font-weight:100 900}
+    ${css}
+    body {margin:0; padding:42px 64px; color:var(--gv-chalk); font:23px/1.4 Figtree;
+      background:linear-gradient(90deg,rgba(17,21,12,.97),rgba(17,21,12,.78) 32%,transparent 74%),
+        url(data:image/webp;base64,${data("villa-1920.webp")}) 63% 50% / cover no-repeat;}
+    header {border-bottom:1px solid #fff5; padding-bottom:21px}
+    img {display:block}
+    .gv-kicker {color:var(--gv-pollen);font-size:14px;margin:56px 0 24px}
+    h1 {font:400 104px/.98 var(--gv-type);letter-spacing:-.035em;margin:0}
+    p {max-width:465px;margin-top:26px}
+  </style><header><img width="148" src="data:image/png;base64,${data("venue-lockup-reversed.png")}"></header>
+  <div class="gv-kicker">For wedding venues</div>
+  <h1>Your venue.<br>Their wedding.</h1>
+  <p>Give couples four wedding previews, a personal reel and a link to check their date.</p>`);
+  await card.evaluate("document.fonts.ready");
+  await card.screenshot({ path: asset("brand/venue-social.jpg"), quality: 93 });
 } finally {
   await browser.close();
 }

@@ -222,7 +222,7 @@ export function ConsentCheck({
         data-testid={`${id}-input`}
       />
       <span>
-        Both partners agreed to AI images and a video of their wedding at {venueName}, made from these photos. Their photos are
+        Both partners agreed to let Glimpse use these photos to digitally create images and a video of their wedding at {venueName}. Their photos are
         deleted {retentionDays} days after the gallery is delivered.
       </span>
     </label>

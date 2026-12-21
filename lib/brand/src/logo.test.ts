@@ -89,7 +89,7 @@ test("social card contains visible artwork, not a blank export", async () => {
 test("every walkthrough source panel has visible content", async () => {
   const { fileURLToPath } = await import("node:url");
   for (const name of ["library", "gallery", "sales"]) {
-    const file = fileURLToPath(new URL(`../../../artifacts/wedding-app/public/brand/product-${name}.jpg`, import.meta.url));
+    const file = fileURLToPath(new URL(`../assets/legacy-demos/product-${name}.jpg`, import.meta.url));
     const stats = await sharp(file).stats();
     assert.ok(stats.channels.slice(0, 3).every(channel => channel.stdev > 20), `${name}: blank screenshot`);
   }

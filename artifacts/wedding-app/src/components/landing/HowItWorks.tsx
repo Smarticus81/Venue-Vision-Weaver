@@ -29,7 +29,7 @@ export function HowItWorks() {
           <li key={title}>
             <div className="gv-study">
               <img loading="lazy" src={photos[i]} alt="" />
-              <small>AI example</small>
+              <small>Digital preview</small>
             </div>
             <h3>
               <span aria-hidden>0{i + 1}</span>

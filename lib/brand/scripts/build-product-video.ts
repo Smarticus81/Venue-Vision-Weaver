@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { lockupSvg } from "../src/logo.js";
 import { semantic } from "../src/tokens.js";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
-const publicDir=path.join(root,"artifacts/wedding-app/public/brand");
+const publicDir=path.join(root,"lib/brand/assets/legacy-demos");
 const temp=path.join(root,"qa-output/product-video");
 await mkdir(temp,{recursive:true});
 const scenes=[

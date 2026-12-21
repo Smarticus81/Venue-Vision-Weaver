@@ -60,7 +60,7 @@ export function SiteFooter() {
       <GlimpseVenueLogo className="text-[1.25rem]" />
       <Link href="/find-my-gallery">Find my gallery</Link>
       <Link href="/pricing">Pricing</Link>
-      <Link href="/privacy">Privacy &amp; AI previews</Link>
+      <Link href="/privacy">Privacy &amp; photo use</Link>
       {config.contactEmail ? <a href={`mailto:${config.contactEmail}`}>Email us</a> : null}
       <span>© {new Date().getFullYear()} Glimpse Venue</span>
     </footer>

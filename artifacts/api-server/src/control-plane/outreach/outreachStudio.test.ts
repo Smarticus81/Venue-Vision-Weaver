@@ -633,6 +633,10 @@ test("copy: validator rejects hype, stats, length, and ungrounded spaces; fallba
   };
   const fallback = copywriter.fallbackCopy(input);
   assert.deepEqual(copywriter.validateCopy(fallback, input), []);
+  for (const label of ["AI", "AI-powered", "artificial intelligence"]) {
+    assert.ok(copywriter.validateCopy({ ...fallback, body: `${fallback.body} ${label}` }, input)
+      .includes("describe the wedding preview directly"));
+  }
   assert.ok(fallback.subjects.every((s) => s.length <= 50));
   assert.ok(copywriter.countWords(fallback.body) <= 120);
   assert.equal(fallback.greeting, "Hi Dana,");

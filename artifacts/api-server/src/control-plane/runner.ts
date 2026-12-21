@@ -386,7 +386,7 @@ export async function startAgentRun(agentKey: string, trigger: AgentRunTrigger):
       throw new Error(
         gate.reason === "agents_disabled"
           ? "Agent runs are disabled by the agents_enabled policy."
-          : "Today's AI spend budget (max_daily_ai_usd) is exhausted; runs resume tomorrow or after the policy is raised.",
+          : "Today’s processing budget is exhausted. Runs resume tomorrow or when the spending limit increases.",
       );
     }
     [run] = await db

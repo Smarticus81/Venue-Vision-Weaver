@@ -254,7 +254,7 @@ export async function buildReelTitleCard(
       <rect width="100%" height="100%" fill="url(#glow)"/>
       <path d="${VENUE_ARCH}" transform="translate(610 ${lockupTop}) scale(1.5)" stroke="#E6EBAA" stroke-width="1.8" fill="none"/>
       ${strokeTextSvg({ text: "GLIMPSE VENUE", centerX: REEL_WIDTH / 2, top: lockupTop+82, capHeight: 26, color: ivory[100], strokeUnits: 8 })}
-      ${strokeTextSvg({ text: "AI PREVIEW AT", centerX: REEL_WIDTH / 2, top: createdForTop, capHeight: 15, color: ink[300], strokeUnits: 11 })}
+      ${strokeTextSvg({ text: "DIGITAL PREVIEW AT", centerX: REEL_WIDTH / 2, top: createdForTop, capHeight: 15, color: ink[300], strokeUnits: 11 })}
       ${venueSvg}
     </svg>`;
 
