@@ -91,7 +91,7 @@ function TourDay() {
     media,
     publicConfig,
     readiness: venueReadiness(media),
-    spend: localSpendCheck(organization),
+    spend: localSpendCheck(organization, dashboard.data.venue.unlimitedCredits),
     billing,
     coupleUrl: `${window.location.origin}/preview/${slug}`,
     goTo: (tab) => {
@@ -105,7 +105,7 @@ function TourDay() {
   return <TourForm ctx={ctx} />;
 }
 
-function TourFrame({ children, credits }: { children: React.ReactNode; credits?: number }) {
+function TourFrame({ children, credits }: { children: React.ReactNode; credits?: number | "Unlimited" }) {
   return (
     <div className="tour">
       <header className="tour-head">
@@ -113,7 +113,7 @@ function TourFrame({ children, credits }: { children: React.ReactNode; credits?:
           <ArrowLeft className="h-4 w-4" /> Dashboard
         </Link>
         {credits !== undefined ? (
-          <span className="tour-credit" aria-label={`${credits} credits left`}>
+          <span className="tour-credit" aria-label={credits === "Unlimited" ? "Unlimited credits" : `${credits} credits left`}>
             Credits <strong>{credits}</strong>
           </span>
         ) : null}
@@ -130,6 +130,7 @@ function TourForm({ ctx }: { ctx: DashboardContext }) {
   const [done, setDone] = useState<{ session: SessionResponse; email: string; month: string | null } | null>(null);
   const [serverSpend, setServerSpend] = useState<SpendCheck | null>(null);
   const spend = serverSpend ?? ctx.spend;
+  const credits = venue.unlimitedCredits ? "Unlimited" : organization.creditsBalance;
 
   const capture = useCoupleCapture({
     slug: ctx.slug,
@@ -152,12 +153,12 @@ function TourForm({ ctx }: { ctx: DashboardContext }) {
 
   useEffect(() => {
     setServerSpend(null);
-  }, [organization.creditsBalance, organization.plan]);
+  }, [organization.creditsBalance, organization.plan, venue.unlimitedCredits]);
 
   if (done) {
     const month = formatWeddingMonth(done.month);
     return (
-      <TourFrame credits={organization.creditsBalance}>
+      <TourFrame credits={credits}>
         <div className="tour-done" role="status" data-testid="tour-done">
           <span className="tour-done-mark" aria-hidden="true">
             <Check className="h-7 w-7" />
@@ -201,7 +202,7 @@ function TourForm({ ctx }: { ctx: DashboardContext }) {
   const canSubmit = issues.length === 0 && !capture.busy;
 
   return (
-    <TourFrame credits={organization.creditsBalance}>
+    <TourFrame credits={credits}>
       <div>
         <p className="eyebrow text-brand">Tour day</p>
         <h1 className="mt-2">A gallery for this couple, before they leave {venue.name}</h1>
@@ -294,7 +295,7 @@ function TourForm({ ctx }: { ctx: DashboardContext }) {
                 : "Make their gallery"}
           </Button>
           <p className="tour-sticky-note" aria-live="polite">
-            {hint ?? `Uses one credit. ${organization.creditsBalance} left.`}
+            {hint ?? (venue.unlimitedCredits ? "Unlimited credits for this venue." : `Uses one credit. ${organization.creditsBalance} left.`)}
           </p>
         </div>
       </div>

@@ -45,6 +45,7 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
     tourCardDownloadedAt: venue.tourCardDownloadedAt,
     coupleGalleries,
     plan: organization.plan,
+    unlimitedCredits: venue.unlimitedCredits,
     firstPaidAt: organization.firstPaidAt,
   });
   const [expanded, setExpanded] = useState(false);

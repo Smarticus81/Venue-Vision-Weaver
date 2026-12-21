@@ -28,6 +28,7 @@ import {
   LOW_CREDIT_THRESHOLD,
   isLowCredit,
 } from "../lib/credits.js";
+import { hasUnlimitedCredits } from "../lib/venueCredits.js";
 import { assertCanSpend, SPEND_ERRORS, type SpendCheck } from "../lib/trial.js";
 import { toPublicVenue, isVenueReady, bookingCtaFor } from "../lib/venueResponse.js";
 import { MIN_COUPLE_REFERENCES } from "../lib/referenceImage.js";
@@ -295,7 +296,7 @@ export interface SessionCreateGuardDeps {
 }
 
 export type SessionCreateGuardResult =
-  | { ok: true }
+  | Extract<SpendCheck, { ok: true }>
   | {
       ok: false;
       status: 400 | 402 | 409 | 429 | 503;
@@ -385,7 +386,7 @@ export async function runSessionCreateGuards(
     };
   }
 
-  return { ok: true };
+  return spend;
 }
 
 function liveGuardDeps(): SessionCreateGuardDeps {
@@ -607,7 +608,7 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
     return;
   }
 
-  const neededCredits = creditsForSession();
+  const standardCredits = creditsForSession();
   const coupleName = body.data.coupleName?.trim() || null;
   const callerOrgId = venue.organizationId != null ? await getCallerOrgDbId(req).catch(() => null) : null;
 
@@ -617,7 +618,7 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
       clientIp: clientKey(req),
       couplePhotoKeys: body.data.couplePhotoKeys,
       turnstileToken: body.data.turnstileToken,
-      neededCredits,
+      neededCredits: standardCredits,
       callerIsVenueMember: callerOrgId != null && callerOrgId === venue.organizationId,
     },
     liveGuardDeps(),
@@ -633,6 +634,7 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
     return;
   }
 
+  const neededCredits = guard.unlimitedCredits ? 0 : standardCredits;
   const normalizedEmail = body.data.coupleEmail.trim().toLowerCase();
   const createdVia: SessionCreatedVia = body.data.createdVia === "tour_day" ? "tour_day" : "couple_link";
   const weddingMonth = body.data.weddingMonth ?? null;
@@ -643,18 +645,32 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
       // Credits are debited from the venue's billing organization; every venue
       // belongs to one (venues are only created inside an organization).
       if (venue.organizationId == null) return null;
-      const [updatedCredits] = await tx
-        .update(organizationsTable)
-        .set({ creditsBalance: sql`${organizationsTable.creditsBalance} - ${neededCredits}` })
-        .where(
-          and(
-            eq(organizationsTable.id, venue.organizationId),
-            gte(organizationsTable.creditsBalance, neededCredits),
-          ),
-        )
-        .returning({ creditsBalance: organizationsTable.creditsBalance });
-      if (!updatedCredits) {
-        return null;
+      if (guard.unlimitedCredits) {
+        // Revalidate and lock ownership after slow photo validation. Never
+        // silently fall back to charging a gallery offered at zero cost.
+        const [owner] = await tx
+          .select({ clerkOrgId: organizationsTable.clerkOrgId })
+          .from(venuesTable)
+          .innerJoin(organizationsTable, eq(venuesTable.organizationId, organizationsTable.id))
+          .where(and(eq(venuesTable.id, venue.id), eq(organizationsTable.id, venue.organizationId)))
+          .for("share");
+        if (!owner || !hasUnlimitedCredits(venue.id, owner.clerkOrgId)) {
+          throw new Error("VENUE_BILLING_CHANGED");
+        }
+      } else {
+        const [updatedCredits] = await tx
+          .update(organizationsTable)
+          .set({ creditsBalance: sql`${organizationsTable.creditsBalance} - ${neededCredits}` })
+          .where(
+            and(
+              eq(organizationsTable.id, venue.organizationId),
+              gte(organizationsTable.creditsBalance, neededCredits),
+            ),
+          )
+          .returning({ creditsBalance: organizationsTable.creditsBalance });
+        if (!updatedCredits) {
+          return null;
+        }
       }
 
       for (const objectKey of body.data.couplePhotoKeys) {
@@ -706,17 +722,23 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
         })),
       );
 
-      await tx.insert(creditTransactionsTable).values({
-        organizationId: venue.organizationId,
-        venueId: venue.id,
-        delta: -neededCredits,
-        reason: "session_debit",
-        sessionId: created.id,
-      });
+      if (neededCredits > 0) {
+        await tx.insert(creditTransactionsTable).values({
+          organizationId: venue.organizationId,
+          venueId: venue.id,
+          delta: -neededCredits,
+          reason: "session_debit",
+          sessionId: created.id,
+        });
+      }
 
       return created;
     });
   } catch (err) {
+    if (err instanceof Error && err.message === "VENUE_BILLING_CHANGED") {
+      res.status(409).json({ error: "Venue billing changed. Refresh and try again.", code: "billing_changed" });
+      return;
+    }
     if (err instanceof Error && err.message === STALE_UPLOAD_INTENT_ERROR) {
       res.status(409).json({
         error: "One of these uploads was already used or expired. Upload the photos again.",
@@ -737,7 +759,9 @@ router.post("/venues/:slug/sessions", async (req, res): Promise<void> => {
   }
 
   void sendSessionCreatedNotification(venue.ownerEmail, session, venue);
-  void maybeSendLowCreditEmail(venue).catch((err) => logger.warn({ err, venueId: venue.id }, "low-credit check failed"));
+  if (session.creditsCharged > 0) {
+    void maybeSendLowCreditEmail(venue).catch((err) => logger.warn({ err, venueId: venue.id }, "low-credit check failed"));
+  }
   void recordFirstGalleryIfNew(venue).catch((err) => logger.warn({ err, venueId: venue.id }, "first-gallery event failed"));
 
   res.status(201).json({

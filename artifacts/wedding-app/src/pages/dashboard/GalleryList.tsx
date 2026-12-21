@@ -354,8 +354,8 @@ function GalleryDetail({ session }: { session: SessionSummary }) {
           {failed ? (
             <p>
               <strong className="text-foreground">Why it failed: </strong>
-              {data?.failureDetail || data?.errorMessage || "The renderer gave up after its retries."} The credit was
-              refunded; start it again with clearer photos of both faces.
+              {data?.failureDetail || data?.errorMessage || "The renderer gave up after its retries."} Failed galleries
+              cost no credits. Try again with clearer photos of both faces.
             </p>
           ) : null}
           {quality ? (

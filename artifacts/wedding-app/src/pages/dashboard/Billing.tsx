@@ -16,6 +16,7 @@ import { Note, SectionHead } from "./ui";
  */
 export function Billing({ ctx }: { ctx: DashboardContext }) {
   const { organization, publicConfig, billing } = ctx;
+  const unlimited = ctx.venue.unlimitedCredits;
   const cancelAtPeriodEnd = organization.cancelAtPeriodEnd === true;
   const cards = buildBillingCards(publicConfig);
   const subscribed = isSubscriptionPlan(organization.plan);
@@ -44,7 +45,9 @@ export function Billing({ ctx }: { ctx: DashboardContext }) {
       <SectionHead
         id="billing-title"
         title="Plan & credits"
-        description="One plan covers every venue on your account. Each gallery uses one credit; a failed gallery is refunded."
+        description={unlimited
+          ? `Galleries at ${ctx.venue.name} do not use your organization’s shared credits.`
+          : "Each gallery uses one shared credit. Failed galleries are refunded."}
         aside={
           subscribed || organization.firstPaidAt ? (
             <Button
@@ -62,13 +65,20 @@ export function Billing({ ctx }: { ctx: DashboardContext }) {
         }
       />
 
-      <div className="dash-card dash-card-tight grid gap-1">
-        <p className="eyebrow text-muted-foreground">
-          {planLabel(organization.plan)} · {organization.creditsBalance}{" "}
-          {organization.creditsBalance === 1 ? "credit" : "credits"}
-        </p>
-        <p className="text-sm leading-relaxed">{summary}</p>
-      </div>
+      {unlimited ? (
+        <div className="dash-card dash-card-tight">
+          <strong>Unlimited credits</strong>
+          <p className="text-sm">The history below covers all venues in {organization.name}.</p>
+        </div>
+      ) : (
+        <div className="dash-card dash-card-tight grid gap-1">
+          <p className="eyebrow text-muted-foreground">
+            {planLabel(organization.plan)} · {organization.creditsBalance}{" "}
+            {organization.creditsBalance === 1 ? "credit" : "credits"}
+          </p>
+          <p className="text-sm leading-relaxed">{summary}</p>
+        </div>
+      )}
 
       {organization.subscriptionStatus === "past_due" ? (
         <Note
@@ -86,21 +96,25 @@ export function Billing({ ctx }: { ctx: DashboardContext }) {
           credits.
         </Note>
       ) : null}
-      {!billing.billingConfigured ? (
-        <Note tone="warn">Payments are not switched on for this server yet, so plans cannot be bought here.</Note>
-      ) : !billing.isAdmin ? (
-        <Note>Only organization admins can change the plan or buy credits. Ask an admin on your team.</Note>
-      ) : null}
+      {!unlimited && (
+        <>
+          {!billing.billingConfigured ? (
+            <Note tone="warn">Payments are not switched on for this server yet, so plans cannot be bought here.</Note>
+          ) : !billing.isAdmin ? (
+            <Note>Only organization admins can change the plan or buy credits. Ask an admin on your team.</Note>
+          ) : null}
 
-      <div className="plan-cards" data-testid="plan-cards">
-        {cards.map((card) => (
-          <PlanCard key={card.id} card={card} ctx={ctx} cancelAtPeriodEnd={cancelAtPeriodEnd} />
-        ))}
-      </div>
-      <p className="field-hint">
-        {label ? `${label}. ` : ""}Monthly plans, cancel any time in the billing portal. Stripe handles payment; we
-        never see your card.
-      </p>
+          <div className="plan-cards" data-testid="plan-cards">
+            {cards.map((card) => (
+              <PlanCard key={card.id} card={card} ctx={ctx} cancelAtPeriodEnd={cancelAtPeriodEnd} />
+            ))}
+          </div>
+          <p className="field-hint">
+            {label ? `${label}. ` : ""}Monthly plans, cancel any time in the billing portal. Stripe handles payment; we
+            never see your card.
+          </p>
+        </>
+      )}
 
       <CreditHistory />
     </section>

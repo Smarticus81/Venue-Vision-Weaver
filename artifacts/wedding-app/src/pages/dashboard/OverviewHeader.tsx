@@ -58,13 +58,19 @@ export function OverviewHeader({ ctx }: { ctx: DashboardContext }) {
         <div className="dash-stat"><p className="eyebrow">Date-link clicks</p><p className="dash-stat-value">{stats.clicked}</p><p className="dash-stat-note">Couples who took the next step.</p></div>
         <div className="dash-stat"><p className="eyebrow">Marked booked</p><p className="dash-stat-value text-brand">{stats.booked}</p><p className="dash-stat-note">Bookings recorded by your team.</p></div>
       </div>
-      <div className="dash-account-strip">
-        <div><strong data-testid="dash-credits">{organization.creditsBalance}</strong> credits available <span>{creditNote}</span></div>
-        <div><strong>{planLabel(organization.plan)}</strong><span>{planNote}</span>
-          {clockPct !== null && <div className="dash-clock" data-low={daysLeft !== null && daysLeft <= 3 ? "true" : "false"} role="progressbar" aria-label="Trial time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={clockPct}><span style={{width:`${clockPct}%`}}/></div>}
+      {venue.unlimitedCredits ? (
+        <div className="dash-account-strip">
+          <div><strong data-testid="dash-credits">Unlimited</strong> credits <span>Galleries here leave your shared balance untouched.</span></div>
         </div>
-        <Button type="button" variant={lowCredits || trial.expired ? "brand" : "outline"} size="sm" onClick={()=>ctx.goTo("billing")} data-testid="dash-credits-upgrade">{billing.billingConfigured ? "Manage credits" : "See plans"}</Button>
-      </div>
+      ) : (
+        <div className="dash-account-strip">
+          <div><strong data-testid="dash-credits">{organization.creditsBalance}</strong> credits available <span>{creditNote}</span></div>
+          <div><strong>{planLabel(organization.plan)}</strong><span>{planNote}</span>
+            {clockPct !== null && <div className="dash-clock" data-low={daysLeft !== null && daysLeft <= 3 ? "true" : "false"} role="progressbar" aria-label="Trial time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={clockPct}><span style={{width:`${clockPct}%`}}/></div>}
+          </div>
+          <Button type="button" variant={lowCredits || trial.expired ? "brand" : "outline"} size="sm" onClick={()=>ctx.goTo("billing")} data-testid="dash-credits-upgrade">{billing.billingConfigured ? "Manage credits" : "See plans"}</Button>
+        </div>
+      )}
     </section>
   );
 }

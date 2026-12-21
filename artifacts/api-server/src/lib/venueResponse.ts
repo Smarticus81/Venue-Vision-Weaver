@@ -1,4 +1,5 @@
 import type { Venue, Organization } from "@workspace/db";
+import { hasUnlimitedCredits } from "./venueCredits.js";
 import { MIN_VENUE_REFERENCES } from "./referenceImage.js";
 import { venueMediaCoverageStatus, type VenueMediaCoverage } from "./venueMediaCoverage.js";
 
@@ -32,6 +33,7 @@ export function ownerVenueResponse(venue: Venue, org?: Organization | null) {
     websiteImportedAt: venue.websiteImportedAt,
     reviewBeforeSend: venue.reviewBeforeSend,
     plan: org ? org.plan : venue.plan,
+    unlimitedCredits: !!org && org.id === venue.organizationId && hasUnlimitedCredits(venue.id, org.clerkOrgId),
     creditsBalance: org ? org.creditsBalance : venue.creditsBalance,
     billingPeriodEnd: org ? org.billingPeriodEnd : venue.billingPeriodEnd,
     createdAt: venue.createdAt,

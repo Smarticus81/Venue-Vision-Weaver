@@ -13,7 +13,7 @@ const {
   readRetentionDays,
   publicConfigMetaTag,
 } = await import("./publicConfig.js");
-const { trialState, canSpendCredits } = await import("./trial.js");
+const { trialState, canSpendCredits, venueSpendCheck } = await import("./trial.js");
 
 const DAY_MS = 86_400_000;
 
@@ -95,6 +95,19 @@ test("publicConfigMetaTag escapes the JSON for an HTML attribute", () => {
   assert.ok(!tag.includes("<Launch>"), "angle brackets are escaped");
   assert.ok(tag.includes("&quot;"), "double quotes are escaped");
   assert.ok(tag.includes("&#39;"), "single quotes are escaped");
+});
+
+test("unlimited credits are scoped to a venue and its current billing organization", () => {
+  const org = { plan: "trial", creditsBalance: 0, trialEndsAt: new Date(0), createdAt: new Date(0), clerkOrgId: "org_A" };
+  const setting = "org_B:98, org_A:5 ";
+  assert.deepEqual(venueSpendCheck(5, org, 1, setting), { ok: true, unlimitedCredits: true });
+  for (const invalid of ["", "org_A", "org_A:*", "org_A:50", "org_A:05", "org_a:5", "*:5"]) {
+    assert.deepEqual(venueSpendCheck(5, org, 1, invalid), { ok: false, reason: "trial_expired" });
+  }
+  assert.deepEqual(venueSpendCheck(6, org, 1, setting), { ok: false, reason: "trial_expired" });
+  assert.deepEqual(venueSpendCheck(5, { ...org, clerkOrgId: "org_B", plan: "payg" }, 1, setting),
+    { ok: false, reason: "insufficient_credits" });
+  assert.deepEqual(venueSpendCheck(6, { ...org, plan: "growth", creditsBalance: 1 }, 1, setting), { ok: true });
 });
 
 test("trialState reads legacy rows as createdAt + TRIAL_DAYS and counts down", () => {

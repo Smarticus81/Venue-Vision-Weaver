@@ -35,6 +35,8 @@ export interface VenueResponse {
   plan: VenueResponsePlan;
   /** Organization credit balance (shared across the org's venues). */
   creditsBalance: number;
+  /** Galleries at this venue are exempt from the organization’s trial and credit balance checks. Owner view only. */
+  readonly unlimitedCredits?: boolean;
   billingPeriodEnd?: Date | null;
   createdAt: Date;
 }

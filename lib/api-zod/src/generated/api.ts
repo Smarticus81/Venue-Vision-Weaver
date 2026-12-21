@@ -280,6 +280,12 @@ export const UpdateVenueResponse = zod.object({
   creditsBalance: zod
     .number()
     .describe("Organization credit balance (shared across the org's venues)."),
+  unlimitedCredits: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Galleries at this venue are exempt from the organization’s trial and credit balance checks. Owner view only.",
+    ),
   billingPeriodEnd: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });
@@ -496,6 +502,12 @@ export const GetVenueDashboardResponse = zod.object({
       .number()
       .describe(
         "Organization credit balance (shared across the org's venues).",
+      ),
+    unlimitedCredits: zod
+      .boolean()
+      .optional()
+      .describe(
+        "Galleries at this venue are exempt from the organization’s trial and credit balance checks. Owner view only.",
       ),
     billingPeriodEnd: zod.coerce.date().nullish(),
     createdAt: zod.coerce.date(),
@@ -1358,6 +1370,12 @@ export const MarkTourCardDownloadedResponse = zod.object({
   creditsBalance: zod
     .number()
     .describe("Organization credit balance (shared across the org's venues)."),
+  unlimitedCredits: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Galleries at this venue are exempt from the organization’s trial and credit balance checks. Owner view only.",
+    ),
   billingPeriodEnd: zod.coerce.date().nullish(),
   createdAt: zod.coerce.date(),
 });

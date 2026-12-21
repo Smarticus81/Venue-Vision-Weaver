@@ -91,6 +91,7 @@ export interface ActivationInput {
   coupleGalleries: number;
   plan: string | null | undefined;
   firstPaidAt: string | null | undefined;
+  unlimitedCredits?: boolean;
 }
 
 export interface ActivationState {
@@ -122,8 +123,8 @@ export function computeActivation(input: ActivationInput): ActivationState {
     { id: "booking_link", done: Boolean(input.bookingUrl?.trim()), detail: null },
     { id: "tour_card", done: Boolean(input.tourCardDownloadedAt), detail: null },
     { id: "first_gallery", done: input.coupleGalleries > 0, detail: null },
-    { id: "plan", done: paid, detail: null },
   ];
+  if (!input.unlimitedCredits) steps.push({ id: "plan", done: paid, detail: null });
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done)?.id ?? null;
   return { steps, doneCount, total: steps.length, complete: next === null, next };
@@ -134,14 +135,15 @@ export type SpendCheck =
   | { ok: false; reason: "trial_expired" | "insufficient_credits" };
 
 /**
- * The dashboard's local copy of the server's spend rule (lib/trial.ts): an
+ * The dashboard's local copy of the server's spend rule (lib/trial.ts): for metered venues an
  * expired trial blocks by time even with credits left; otherwise one credit
  * per gallery. The server re-checks and answers 402 with the same codes.
  */
 export function localSpendCheck(org: {
   creditsBalance: number;
   trial?: { onTrial: boolean; expired: boolean } | null;
-}): SpendCheck {
+}, unlimitedCredits = false): SpendCheck {
+  if (unlimitedCredits) return { ok: true };
   if (org.trial?.onTrial && org.trial.expired) return { ok: false, reason: "trial_expired" };
   if (org.creditsBalance < 1) return { ok: false, reason: "insufficient_credits" };
   return { ok: true };

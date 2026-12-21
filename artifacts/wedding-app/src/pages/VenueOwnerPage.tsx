@@ -186,7 +186,7 @@ function DashboardShell() {
     media,
     publicConfig,
     readiness,
-    spend: localSpendCheck(organization),
+    spend: localSpendCheck(organization, venue.unlimitedCredits),
     billing,
     coupleUrl: `${window.location.origin}/preview/${slug}`,
     goTo,
@@ -255,7 +255,7 @@ function DashboardShell() {
       <div className="dash-body">
         <header className="dash-topbar">
           <p className="dash-topbar-org">
-            {organization.name} · {planLabel(organization.plan)}
+            {organization.name} · {venue.unlimitedCredits ? "Unlimited credits" : planLabel(organization.plan)}
           </p>
           <div className="dash-topbar-actions">
             {venues.length > 1 ? (
@@ -355,7 +355,7 @@ function Nudges({ ctx, tab }: { ctx: DashboardContext; tab: DashboardTab }) {
     );
   }
   const trial = organization.trial;
-  if (tab !== "billing" && trial.onTrial && !trial.expired && trial.daysLeft !== null && trial.daysLeft <= 3) {
+  if (!venue.unlimitedCredits && tab !== "billing" && trial.onTrial && !trial.expired && trial.daysLeft !== null && trial.daysLeft <= 3) {
     return (
       <Note
         tone="warn"

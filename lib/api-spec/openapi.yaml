@@ -2497,6 +2497,10 @@ components:
         creditsBalance:
           type: integer
           description: Organization credit balance (shared across the org's venues).
+        unlimitedCredits:
+          type: boolean
+          readOnly: true
+          description: Galleries at this venue are exempt from the organization’s trial and credit balance checks. Owner view only.
         billingPeriodEnd:
           type: string
           format: date-time

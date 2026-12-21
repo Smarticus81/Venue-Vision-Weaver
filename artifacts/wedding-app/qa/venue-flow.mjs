@@ -94,7 +94,39 @@ try {
   assert.equal(submitted.consent, true);
   assert.equal(submitted.couplePhotoKeys.length, 2);
   assert.equal(submitted.createdVia, "couple_link");
+  // Only the owner venue response can authorize this display. The organization
+  // stays on an expired trial with no credits for all the following screens.
+  await page.route("**/api/org", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.organization.creditsBalance = 0;
+    Object.assign(json.organization.trial, { daysLeft: 0, expired: true, creditsRemaining: 0 });
+    await route.fulfill({ response, json });
+  });
+  await page.setViewportSize({ width: 1300, height: 850 });
+  await page.goto(base + "/dashboard/willow");
+  await testId("dash-credits").waitFor();
+  assert.equal(await testId("dash-credits").innerText(), "0");
+  await testId("dash-credits-upgrade").waitFor();
+
+  await page.route("**/api/venues/willow/dashboard", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.venue.unlimitedCredits = true;
+    await route.fulfill({ response, json });
+  });
+  await page.reload();
+  await testId("dash-credits").waitFor();
+  assert.equal(await testId("dash-credits").innerText(), "Unlimited");
+  assert.equal(await testId("dash-credits-upgrade").count(), 0);
+  await testId("dash-tab-billing").click();
+  await page.getByText("Unlimited credits", { exact: true }).waitFor();
+  assert.equal(await testId("plan-cards").count(), 0);
+  await testId("dash-tab-new").click();
+  await testId("owner-start-gallery").waitFor();
+  await page.setViewportSize({ width: 360, height: 850 });
   await page.goto(base + "/dashboard/tour/willow");
+  await page.getByLabel("Unlimited credits", { exact: true }).waitFor();
   await testId("tour-photo-input").setInputFiles(
     ["compare-couple", "villa-960"].map((name) =>
       path.resolve(import.meta.dirname, `../public/brand/${name}.webp`),
@@ -108,7 +140,7 @@ try {
   assert.ok(!(await testId("tour-consent-input").isChecked()));
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log("Venue onboarding, comparison, venue-only navigation, couple flow and tour capture passed.");
+  console.log("Venue onboarding, comparison, venue-only navigation, unlimited credits, couple flow and tour capture passed.");
 } finally {
   await browser.close();
 }

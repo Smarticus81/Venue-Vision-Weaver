@@ -52,6 +52,19 @@ test("a ready venue with credits and valid photos passes every guard in cost ord
   assert.deepEqual(deps.calls, ["spend", "turnstile", "photos"]);
 });
 
+test("unlimited venues still need valid photos and must pass bot checks and capacity limits", async () => {
+  const exempt = { ok: true, unlimitedCredits: true } as const;
+  const deps = passingDeps({ assertCanSpend: async () => exempt });
+  assert.deepEqual(await sessions.runSessionCreateGuards(INPUT, deps), exempt);
+  assert.deepEqual(deps.calls, ["turnstile", "photos"]);
+  const invalid = await sessions.runSessionCreateGuards(INPUT, {
+    ...deps, validatePhotos: async () => { throw new Error("Invalid upload"); },
+  });
+  assert.equal(!invalid.ok && invalid.body.code, "invalid_photos");
+  const capped = await sessions.runSessionCreateGuards(INPUT, { ...deps, countVenueSessionsToday: async () => 999 });
+  assert.equal(!capped.ok && capped.status, 429);
+});
+
 test("rate limit refuses before anything else is loaded", async () => {
   const deps = passingDeps({
     rateLimit: () => false,

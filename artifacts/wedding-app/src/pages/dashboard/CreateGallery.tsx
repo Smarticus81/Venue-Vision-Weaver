@@ -27,7 +27,7 @@ export function CreateGallery({ ctx }: { ctx: DashboardContext }) {
 
   useEffect(() => {
     setServerSpend(null);
-  }, [organization.creditsBalance, organization.plan]);
+  }, [organization.creditsBalance, organization.plan, venue.unlimitedCredits]);
 
   const capture = useCoupleCapture({
     slug,
@@ -157,7 +157,8 @@ export function CreateGallery({ ctx }: { ctx: DashboardContext }) {
             </Button>
             <p className="field-hint" aria-live="polite">
               {hint ??
-                `Uses one credit. ${organization.creditsBalance} ${organization.creditsBalance === 1 ? "credit" : "credits"} left. A gallery that fails is refunded.`}
+                (venue.unlimitedCredits ? "Unlimited credits for this venue." :
+                  `Uses one credit. ${organization.creditsBalance} ${organization.creditsBalance === 1 ? "credit" : "credits"} left. A gallery that fails is refunded.`)}
             </p>
           </div>
         </div>

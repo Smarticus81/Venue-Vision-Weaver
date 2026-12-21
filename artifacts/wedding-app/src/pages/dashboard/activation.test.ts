@@ -40,6 +40,18 @@ test("nextCoverageFor picks the least-covered view and cycles through a batch", 
   assert.equal(nextCoverageFor(five), "exterior", "a full set starts again at the first view");
 });
 
+test("unlimited venue can create galleries without a plan, even on an expired, empty account", () => {
+  const org = { creditsBalance: 0, trial: { onTrial: true, expired: true } };
+  assert.deepEqual(localSpendCheck(org, true), { ok: true });
+  assert.deepEqual(localSpendCheck(org, false), { ok: false, reason: "trial_expired" });
+  const state = computeActivation({
+    readiness: venueReadiness(five), bookingUrl: "https://example.test", tourCardDownloadedAt: "2026-10-01",
+    coupleGalleries: 1, plan: "trial", firstPaidAt: null, unlimitedCredits: true,
+  });
+  assert.equal(state.complete, true);
+  assert.equal(state.steps.some((step) => step.id === "plan"), false);
+});
+
 test("computeActivation orders the five steps and names the next one", () => {
   const empty = computeActivation({
     readiness: venueReadiness([]),

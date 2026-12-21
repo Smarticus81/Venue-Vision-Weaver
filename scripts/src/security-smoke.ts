@@ -2031,6 +2031,7 @@ try {
       websiteImportedAt: null,
       reviewBeforeSend: true,
       plan: "growth",
+      unlimitedCredits: false,
       creditsBalance: 17,
       billingPeriodEnd,
       createdAt,

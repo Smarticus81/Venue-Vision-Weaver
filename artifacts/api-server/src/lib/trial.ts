@@ -1,10 +1,11 @@
 import { db, organizationsTable, venuesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { hasUnlimitedCredits } from "./venueCredits.js";
 import { readTrialConfig } from "./publicConfig.js";
 
 /*
  * Trial clock (funnel-ux.md 2.5, shared-contract 4.2). Frozen after step 0.
- * Spending is blocked by time while plan is "trial" and by balance always;
+ * Metered venues are blocked by time on trial and by balance on every plan.
  * credits are never zeroed at expiry and any purchase lifts the block.
  */
 
@@ -16,7 +17,7 @@ export interface TrialState {
   creditsRemaining: number;
 }
 
-export type SpendCheck = { ok: true } | { ok: false; reason: "trial_expired" | "insufficient_credits" };
+export type SpendCheck = { ok: true; unlimitedCredits?: true } | { ok: false; reason: "trial_expired" | "insufficient_credits" };
 
 export const SPEND_ERRORS = {
   trial_expired: "This venue's free trial has ended. Ask the venue to pick a plan.",
@@ -52,24 +53,29 @@ export function canSpendCredits(org: TrialOrg, amount: number, now = new Date())
   return { ok: true };
 }
 
-/** Trial clock + balance check against the venue's billing organization. */
-export async function assertCanSpend(venueId: number, amount: number): Promise<SpendCheck> {
-  const [venue] = await db
-    .select({ organizationId: venuesTable.organizationId })
-    .from(venuesTable)
-    .where(eq(venuesTable.id, venueId));
-  if (!venue || venue.organizationId == null) return { ok: false, reason: "insufficient_credits" };
+export function venueSpendCheck(
+  venueId: number,
+  org: TrialOrg & { clerkOrgId: string },
+  amount: number,
+  setting = process.env.UNLIMITED_CREDIT_VENUES,
+): SpendCheck {
+  if (hasUnlimitedCredits(venueId, org.clerkOrgId, setting)) return { ok: true, unlimitedCredits: true };
+  return canSpendCredits(org, amount);
+}
 
+export async function assertCanSpend(venueId: number, amount: number): Promise<SpendCheck> {
   const [org] = await db
     .select({
+      clerkOrgId: organizationsTable.clerkOrgId,
       plan: organizationsTable.plan,
       creditsBalance: organizationsTable.creditsBalance,
       trialEndsAt: organizationsTable.trialEndsAt,
       createdAt: organizationsTable.createdAt,
     })
-    .from(organizationsTable)
-    .where(eq(organizationsTable.id, venue.organizationId));
+    .from(venuesTable)
+    .innerJoin(organizationsTable, eq(venuesTable.organizationId, organizationsTable.id))
+    .where(eq(venuesTable.id, venueId));
   if (!org) return { ok: false, reason: "insufficient_credits" };
 
-  return canSpendCredits(org, amount);
+  return venueSpendCheck(venueId, org, amount);
 }
