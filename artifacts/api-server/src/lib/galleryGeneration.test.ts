@@ -56,13 +56,13 @@ const goodReport: GalleryQualityReport = {
 };
 const belowTargetReport: GalleryQualityReport = { ...goodReport, partnerTwoLikenessScore: 0.7, pass: false };
 
-function stillResult(model = "gpt-image-2.5-sunburst") {
+function stillResult(model = "gpt-image-2.6-sunburst") {
   return {
     buffer: Buffer.from(`frame-${model}`),
     model,
-    primaryModel: "gpt-image-2.5-sunburst",
-    fallbackUsed: model !== "gpt-image-2.5-sunburst",
-    fallbackFrom: model !== "gpt-image-2.5-sunburst" ? [{ model: "gpt-image-2.5-sunburst", reason: "http_503" }] : [],
+    primaryModel: "gpt-image-2.6-sunburst",
+    fallbackUsed: model !== "gpt-image-2.6-sunburst",
+    fallbackFrom: model !== "gpt-image-2.6-sunburst" ? [{ model: "gpt-image-2.6-sunburst", reason: "http_503" }] : [],
     size: "1344x1792",
     quality: "high",
     usage: { inputTokens: 1000, outputTokens: 4000 },
@@ -83,7 +83,7 @@ function stubDeps(overrides: Partial<GalleryRunDeps> = {}) {
     recordFallback: async (input: unknown) => {
       fallbacks.push(input);
     },
-    primaryModel: () => "gpt-image-2.5-sunburst",
+    primaryModel: () => "gpt-image-2.6-sunburst",
     now: () => (clock += 250),
     ...overrides,
   } as GalleryRunDeps;
@@ -91,7 +91,7 @@ function stubDeps(overrides: Partial<GalleryRunDeps> = {}) {
 }
 
 function qualityError(report: GalleryQualityReport) {
-  return new GalleryQualityError("missed", report, { buffer: Buffer.from("x"), mimeType: "image/jpeg" }, "gpt-image-2.5-sunburst");
+  return new GalleryQualityError("missed", report, { buffer: Buffer.from("x"), mimeType: "image/jpeg" }, "gpt-image-2.6-sunburst");
 }
 
 /* ------------------------------------------------------- reference order */
@@ -137,7 +137,7 @@ test("blocked content fails the scene after exactly one render attempt", async (
   const { deps, attempts } = stubDeps({
     generateStill: async () => {
       renders += 1;
-      throw new StillImageBlockedError("blocked", "gpt-image-2.5-sunburst");
+      throw new StillImageBlockedError("blocked", "gpt-image-2.6-sunburst");
     },
   });
   await assert.rejects(
@@ -181,7 +181,7 @@ test("a frame the judge scores below target is re-rendered with targeted guidanc
   const { deps, attempts, fallbacks } = stubDeps({
     generateStill: async (params) => {
       prompts.push(params.prompt);
-      return stillResult(prompts.length === 1 ? "gpt-image-2.5-sunburst" : "gpt-image-2.5-flare");
+      return stillResult(prompts.length === 1 ? "gpt-image-2.6-sunburst" : "gpt-image-2.6-flare");
     },
     judgeFrame: async () => {
       judged += 1;
@@ -194,7 +194,7 @@ test("a frame the judge scores below target is re-rendered with targeted guidanc
     deps,
   );
   assert.equal(result.attempts, 2);
-  assert.equal(result.model, "gpt-image-2.5-flare");
+  assert.equal(result.model, "gpt-image-2.6-flare");
   assert.equal(result.fallbackUsed, true);
   assert.ok(prompts[1]!.includes("QUALITY RETRY CORRECTION"));
   assert.deepEqual(
@@ -219,7 +219,7 @@ test("provider timeouts are logged as timeouts and the best below-target frame s
           body: "",
           retryWithFallbackModel: true,
           timedOut: true,
-          model: "gpt-image-2.5-flare",
+          model: "gpt-image-2.6-flare",
         });
       }
       return stillResult();
@@ -233,7 +233,7 @@ test("provider timeouts are logged as timeouts and the best below-target frame s
     deps,
   );
   assert.equal(result.judgeStatus, "below_target");
-  assert.ok(attempts.some((a) => a.outcome === "timeout" && a.model === "gpt-image-2.5-flare"));
+  assert.ok(attempts.some((a) => a.outcome === "timeout" && a.model === "gpt-image-2.6-flare"));
   assert.equal(attempts.length, 4, "GALLERY_FRAME_ATTEMPTS defaults to four render attempts");
 });
 
@@ -316,7 +316,7 @@ function runDeps(store: GalleryStore, overrides: Partial<GalleryRunDeps> = {}) {
       polish: async (raw: Buffer) => Buffer.concat([Buffer.from("polished:"), raw]),
       buildReel: async (slides: Buffer[]) => {
         reelInputs.push(slides);
-        return Buffer.from("reel");
+        return {reel: Buffer.from("reel"), model: "slideshow"};
       },
       slots: new Semaphore(4),
       ...overrides,
@@ -685,16 +685,16 @@ test("a failed send falls back to the owner, and unjudged or sample galleries ar
 /* ------------------------------------------------------------ telemetry */
 
 test("render cost uses configured per-image prices and counts only images the provider returned", () => {
-  assert.equal(renderPriceEnvKey("gpt-image-2.5-sunburst"), "RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST");
-  const env = { RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST: "0.25", RENDER_PRICE_GPT_IMAGE_2_5_FLARE: "0.1" };
+  assert.equal(renderPriceEnvKey("gpt-image-2.6-sunburst"), "RENDER_PRICE_GPT_IMAGE_2_6_SUNBURST");
+  const env = { RENDER_PRICE_GPT_IMAGE_2_5_SUNBURST: "0.25", RENDER_PRICE_GPT_IMAGE_2_6_SUNBURST: "0.25", RENDER_PRICE_GPT_IMAGE_2_6_FLARE: "0.1" };
   assert.equal(renderUnitPriceUsd("gpt-image-2.5-sunburst-2026-09-08", env), 0.25, "dated snapshots use the alias price");
-  assert.equal(renderUnitPriceUsd("gemini-3-pro-image", env), null);
+  assert.equal(renderUnitPriceUsd("gemini-nano-banana-3", env), null);
 
   const row = (sceneId: string, attempt: number, model: string, outcome: string, outputTokens: number | null = 4000) => ({
     sceneId,
     attempt,
     model,
-    fallbackUsed: model !== "gpt-image-2.5-sunburst",
+    fallbackUsed: model !== "gpt-image-2.6-sunburst",
     inputTokens: 1000,
     outputTokens,
     latencyMs: 30_000,
@@ -702,11 +702,11 @@ test("render cost uses configured per-image prices and counts only images the pr
   });
   const summary = summarizeRenderCost(
     [
-      row("portrait-vertical", 1, "gpt-image-2.5-sunburst", "accepted"),
-      row("intimate-moment", 1, "gpt-image-2.5-sunburst", "rejected"),
-      row("intimate-moment", 2, "gpt-image-2.5-flare", "accepted"),
-      row("grand-venue", 1, "gpt-image-2.5-sunburst", "timeout", null),
-      row("grand-venue", 2, "gemini-3-pro-image", "accepted"),
+      row("portrait-vertical", 1, "gpt-image-2.6-sunburst", "accepted"),
+      row("intimate-moment", 1, "gpt-image-2.6-sunburst", "rejected"),
+      row("intimate-moment", 2, "gpt-image-2.6-flare", "accepted"),
+      row("grand-venue", 1, "gpt-image-2.6-sunburst", "timeout", null),
+      row("grand-venue", 2, "gemini-nano-banana-3", "accepted"),
     ],
     env,
   );
@@ -718,8 +718,8 @@ test("render cost uses configured per-image prices and counts only images the pr
   assert.equal(summary.failedAttempts, 1);
   assert.equal(summary.costUsd, 0.6);
   assert.equal(summary.costComplete, false);
-  assert.deepEqual(summary.unpricedModels, ["gemini-3-pro-image"]);
-  assert.equal(summarizeRenderCost([row("a", 1, "gpt-image-2.5-sunburst", "accepted")], {}).costUsd, null, "no price, no invented cost");
+  assert.deepEqual(summary.unpricedModels, ["gemini-nano-banana-3"]);
+  assert.equal(summarizeRenderCost([row("a", 1, "gpt-image-2.6-sunburst", "accepted")], {}).costUsd, null, "no price, no invented cost");
 });
 
 /* ---------------------------------------------------------------- reel */

@@ -28,7 +28,7 @@ export default function OwnerLoginPage() {
             forceRedirectUrl="/dashboard"
           />
           <Link href="/create-venue" className="text-link">
-            New to Dreemer? Create your venue
+            New to Glimpse Venue? Create your venue
           </Link>
         </SignedOut>
         <SignedIn>

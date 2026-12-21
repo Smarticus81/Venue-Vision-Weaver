@@ -5,7 +5,7 @@ Use the gallery QA harness before calling a model/prompt change production-ready
 - 4 gallery scenes
 - all 2-3 couple references in each generation
 - scene-selected venue references from the venue upload set
-- OpenAI gpt-image-2.5 image generation (Gemini fallback)
+- OpenAI gpt-image-2.6 image generation (Gemini fallback)
 - automated quality gate for aggregate likeness, per-partner likeness, distinct partner identity preservation, venue preservation, exactly-two-partner checks, face visibility, text artifacts, extra people, and composition
 - adaptive frame retries that feed quality-gate failure reasons back into the next prompt
 - judge retries kept separate from render attempts: a judge outage or malformed verdict is retried on the same frame and never buys another render
@@ -52,15 +52,15 @@ Required environment:
 
 ```bash
 OPENAI_API_KEY=...
-IMAGE_MODEL=gpt-image-2.5-sunburst
-IMAGE_FALLBACK_MODELS=gpt-image-2.5-flare,gemini-3-pro-image
+IMAGE_MODEL=gpt-image-2.6-sunburst
+IMAGE_FALLBACK_MODELS=gpt-image-2.6-flare,gemini-nano-banana-3
 OPENAI_IMAGE_QUALITY=high
 GOOGLE_AI_API_KEY=...
 GEMINI_IMAGE_SIZE=2K
 GENERATED_IMAGE_MIN_CONTRAST=8
 GENERATED_IMAGE_MIN_SHARPNESS=6
 GALLERY_FRAME_ATTEMPTS=4
-GEMINI_QUALITY_MODEL=gemini-2.5-pro
+GEMINI_QUALITY_MODEL=gemini-helium
 GALLERY_QUALITY_GATE=on
 GALLERY_MIN_LIKENESS_SCORE=0.82
 GALLERY_MIN_PARTNER_LIKENESS_SCORE=0.78
@@ -68,8 +68,8 @@ GALLERY_MIN_VENUE_SCORE=0.80
 GALLERY_MIN_COMPOSITION_SCORE=0.74
 ```
 
-Production QA should stay on the default chain: gpt-image-2.5-sunburst first,
-then gpt-image-2.5-flare, with Gemini 3 Pro Image as the last-resort fallback.
+Production QA should stay on the default chain: gpt-image-2.6-sunburst first,
+then gpt-image-2.6-flare, with Gemini Nano Banana 3 as the last-resort fallback.
 Sunburst is OpenAI's precision image model and is the one to review against,
 because it is the model that preserves reference subjects and structures most
 faithfully. Renders go to the OpenAI image edits endpoint with
@@ -158,3 +158,52 @@ manual acceptance file to be present, and it rejects reports where
 `inputs.consentConfirmed` is not `true` or the input references are missing
 valid SHA-256 fingerprints, unless `--skip-qa` is used for local plumbing
 checks.
+
+## Motion rollout
+
+Keep the existing venue root while checking the product at `/venue` and the
+Dreemer Inc. directory at `/dreemer`. The directory does not change DNS,
+auth callbacks or existing couple links. For browser regression checks, start
+`pnpm --filter @workspace/wedding-app run dev:ui-fixture` and run
+`node artifacts/wedding-app/qa/venue-flow.mjs 8082` with Playwright and
+Chromium installed. The fixture intercepts uploads and session creation.
+
+For a live run, use an isolated environment with paid provider access and the
+consented references described above. Clear any explicit `IMAGE_MODELS` or
+`GEMINI_IMAGE_MODELS` list before setting the new individual defaults. Remove
+old judge and selector overrides. Pin these values in the QA environment.
+
+```dotenv
+IMAGE_MODEL=gpt-image-2.6-sunburst
+IMAGE_FALLBACK_MODELS=gpt-image-2.6-flare,gemini-nano-banana-3
+OPENAI_IMAGE_QUALITY=high
+GEMINI_QUALITY_MODEL=gemini-helium
+GEMINI_VENUE_SELECTOR_MODEL=gemini-helium
+GALLERY_VIDEO_MODE=gemini-omni-1.2-flash
+```
+
+Use the same gallery QA command with consent for both photos and motion.
+Check `quality-report.json` for `models.video`. Production verification rejects
+a local slideshow if Omni is configured. Inspect the actual MP4 throughout
+for face, hand, clothing and architecture changes. Sampled reviews cannot
+guarantee temporal consistency. Record total wall time and provider spend.
+Per-still telemetry excludes video and review charges.
+
+The optional motion path uses one 5-second 720p generation from the newly
+approved 16:9 venue still. The video request contains just that still and a
+fixed prompt. Two extracted frames go through the same Gemini likeness and
+venue check as stills, including the original references. Interactions are
+synchronous with storage disabled. Audio is removed. Unavailable providers,
+failed reviews, invalid clips, requests without recorded consent and reused
+wide frames keep the local reel. The worker's session deadline takes precedence.
+
+Deploy the consent text before enabling motion. Drain retries from earlier
+consent versions. Confirm the account supports these endpoints, enable owner
+review on a pilot venue and check actual delivery, mobile playback, date links
+and the one-credit debit. Set `GALLERY_VIDEO_MODE=slideshow` to roll back
+motion separately. Existing explicit model pins do not change automatically.
+
+Provider contracts are documented in the [OpenAI image guide](https://developers.openai.com/api/docs/guides/image-generation),
+[Gemini image guide](https://ai.google.dev/gemini-api/docs/image-generation),
+[structured output guide](https://ai.google.dev/gemini-api/docs/structured-output)
+and [Gemini Omni guide](https://ai.google.dev/gemini-api/docs/omni).

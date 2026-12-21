@@ -1,3 +1,4 @@
+import { REVIEW_MODEL, readInteraction, reviewBody, sendReview } from "./geminiInteractions.js";
 import sharp from "sharp";
 import type { WeddingScene } from "./scenePlan.js";
 import { logger } from "./logger.js";
@@ -15,7 +16,7 @@ const SELECTOR_TIMEOUT_MS = 45_000;
 const VENUE_SELECTOR_MODEL =
   process.env.GEMINI_VENUE_SELECTOR_MODEL ??
   process.env.GEMINI_QUALITY_MODEL ??
-  "gemini-2.5-flash";
+  REVIEW_MODEL;
 
 interface GeminiSelectorResponse {
   candidates?: {
@@ -148,24 +149,16 @@ export async function rankVenueReferencesForScene(
     });
 
     const timeout = AbortSignal.timeout(SELECTOR_TIMEOUT_MS);
-    const res = await fetch(`${geminiApiBase()}/models/${VENUE_SELECTOR_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0,
-        },
-      }),
-    });
+    const res = await sendReview(geminiApiBase(), VENUE_SELECTOR_MODEL, apiKey,
+      reviewBody(VENUE_SELECTOR_MODEL, parts), signal ? AbortSignal.any([timeout, signal]) : timeout);
     const text = await res.text();
     if (!res.ok) {
-      throw new Error(`venue selector failed (${res.status}): ${text.slice(0, 500)}`);
+      throw new Error(`venue selector failed (${res.status})`);
     }
 
-    const json = JSON.parse(text) as GeminiSelectorResponse;
+    const json: GeminiSelectorResponse = VENUE_SELECTOR_MODEL === REVIEW_MODEL
+      ? { candidates: [{ content: { parts: [{ text: readInteraction(text, "text").output.text ?? "" }] } }] }
+      : JSON.parse(text);
     if (json.error) {
       throw new Error(`venue selector error: ${json.error.message ?? "unknown"}`);
     }

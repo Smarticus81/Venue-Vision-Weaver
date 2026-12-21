@@ -90,7 +90,7 @@ export function buildTourCardSvg(input: TourCardInput): string {
     `<g transform="translate(${qrX} ${qrY}) scale(${scale.toFixed(4)})">${input.qrSvg}</g>`,
     `<text x="${W / 2}" y="${qrY + qrSize + 130}" text-anchor="middle" font-family="${fontBody}" font-size="34" font-weight="600" fill="${semantic.text}">${display}</text>`,
     `<text x="${W / 2}" y="${H - 170}" text-anchor="middle" font-family="${fontBody}" font-size="26" fill="${semantic.textMuted}">Images are an AI preview, imagined at ${escapeXml(input.venueName)}. Private link, yours to keep.</text>`,
-    `<text x="${W / 2}" y="${H - 120}" text-anchor="middle" font-family="${fontBody}" font-size="26" fill="${semantic.textMuted}">Made with Dreemer</text>`,
+    `<text x="${W / 2}" y="${H - 120}" text-anchor="middle" font-family="${fontBody}" font-size="26" fill="${semantic.textMuted}">Made with Glimpse Venue</text>`,
     `</svg>`,
   ].join("");
 }

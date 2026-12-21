@@ -101,7 +101,7 @@ function usage(): never {
       "  --allow-nonpassing  Exit 0 even if the automated QA summary fails (local plumbing only).",
       "",
       "Environment:",
-      "  OPENAI_API_KEY must be set for the gpt-image-2.5 gallery renderer.",
+      "  OPENAI_API_KEY must be set for the gpt-image-2.6 gallery renderer.",
       "  GOOGLE_AI_API_KEY or GEMINI_API_KEY must be set for the quality judge and venue selector.",
       "  GALLERY_QUALITY_GATE=off can disable judge scoring for local plumbing tests.",
     ].join("\n"),
@@ -356,6 +356,7 @@ async function writeHtmlReview(params: {
       imageFallbacks: string[];
       imageSize: string;
       imageQuality: string;
+      video?: string;
       quality: string;
       qualityGate: string;
     };
@@ -531,7 +532,7 @@ async function main(): Promise<void> {
     { polishGalleryFrame },
     { renderGalleryFrameWithQuality, userMessageForStillError, defaultGalleryRenderDeps },
     { planGalleryScenes },
-    { buildKenBurnsSlideshow },
+    { buildGalleryReel },
     { findGalleryStyle, GALLERY_STYLES },
     { configuredImageModels },
     { assertReferenceImagesValid },
@@ -539,7 +540,7 @@ async function main(): Promise<void> {
     import("../lib/galleryFrame.js"),
     import("../lib/galleryGeneration.js"),
     import("../lib/scenePlan.js"),
-    import("../lib/motionReel.js"),
+    import("../lib/cinematicReel.js"),
     import("../lib/galleryStyles.js"),
     import("../lib/stillImageClient.js"),
     import("../lib/referenceImage.js"),
@@ -564,6 +565,7 @@ async function main(): Promise<void> {
       imageFallbacks: string[];
       imageSize: string;
       imageQuality: string;
+      video?: string;
       quality: string;
       qualityGate: string;
     };
@@ -581,11 +583,11 @@ async function main(): Promise<void> {
     generatedAt: new Date().toISOString(),
     style: { id: style.id, name: style.name },
     models: {
-      image: configuredImageModels()[0] ?? "gpt-image-2.5-sunburst",
+      image: configuredImageModels()[0] ?? "gpt-image-2.6-sunburst",
       imageFallbacks: configuredImageModels().slice(1),
       imageSize: process.env.OPENAI_IMAGE_SIZE ?? "per-scene",
       imageQuality: process.env.OPENAI_IMAGE_QUALITY ?? "high",
-      quality: process.env.GEMINI_QUALITY_MODEL ?? "gemini-2.5-pro",
+      quality: process.env.GEMINI_QUALITY_MODEL ?? "gemini-helium",
       qualityGate: process.env.GALLERY_QUALITY_GATE === "off" ? "off" : "on",
     },
     inputs: {
@@ -667,7 +669,12 @@ async function main(): Promise<void> {
       });
     }
 
-    const reel = await buildKenBurnsSlideshow(polishedFrames, 4, { venueName: options.venueName });
+    const {reel,model} = await buildGalleryReel(polishedFrames,options.venueName,undefined,{
+      sessionId, consent:options.consentConfirmed,
+      passed: report.frames.map(frame => frame.judgeStatus === "passed"),
+      coupleReferences:coupleRefs,venueReferences:venueRefs,judgeFrame:defaultGalleryRenderDeps.judgeFrame,
+    });
+    report.models.video = model;
     const reelPath = path.join(options.outDir, "dreemer-motion-reel.mp4");
     await writeFile(reelPath, reel);
     report.reelPath = rel(reelPath);

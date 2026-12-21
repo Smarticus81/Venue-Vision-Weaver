@@ -50,7 +50,7 @@ async function tinyJpeg(color: { r: number; g: number; b: number }): Promise<Buf
 }
 
 function geminiAnswer(text: string, status = 200): Response {
-  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }), {
+  return new Response(JSON.stringify({status:"completed",steps:[{type:"model_output",content:[{type:"text",text}]}]}), {
     status,
     headers: { "Content-Type": "application/json" },
   });
@@ -92,7 +92,7 @@ test("retry guidance targets the specific weakness of the rejected frame", () =>
     "failed",
     { ...passingReport, partnerOneLikenessScore: 0.5, partnerIdentitySeparation: false, pass: false },
     { buffer: Buffer.from("x"), mimeType: "image/jpeg" },
-    "gpt-image-2.5-sunburst",
+    "gpt-image-2.6-sunburst",
   );
   const guidance = qualityRetryGuidanceForError(err);
   assert.ok(guidance?.includes("partner one likeness was weak"));
@@ -168,7 +168,7 @@ test("judgeGalleryFrame gives up at once on a credential error and reports the j
 
 test("failure copy for the couple is fixed text; raw provider detail goes to the owner only", () => {
   const raw = new StillImageRequestError({
-    message: "OpenAI image model gpt-image-2.5-sunburst request failed (500): internal stack trace at /srv/app.js:12",
+    message: "OpenAI image model gpt-image-2.6-sunburst request failed (500): internal stack trace at /srv/app.js:12",
     status: 500,
     body: "internal stack trace",
     retryWithFallbackModel: true,
@@ -191,14 +191,14 @@ test("failure copy for the couple is fixed text; raw provider detail goes to the
 
 test("a Gemini 429 RESOURCE_EXHAUSTED is a rate limit, not an empty account", () => {
   const limited = new StillImageRequestError({
-    message: 'Gemini image model gemini-3-pro-image request failed (429): {"error":{"status":"RESOURCE_EXHAUSTED"}}',
+    message: 'Gemini image model gemini-nano-banana-3 request failed (429): {"error":{"status":"RESOURCE_EXHAUSTED"}}',
     status: 429,
     body: '{"error":{"status":"RESOURCE_EXHAUSTED"}}',
     retryWithFallbackModel: true,
   });
   assert.equal(describeGalleryFailure(limited).category, "provider_rate_limit");
   const billing = new StillImageRequestError({
-    message: "OpenAI image model gpt-image-2.5-sunburst request failed (429): insufficient_quota",
+    message: "OpenAI image model gpt-image-2.6-sunburst request failed (429): insufficient_quota",
     status: 429,
     body: "insufficient_quota",
     retryWithFallbackModel: true,
@@ -222,7 +222,7 @@ test("a quality failure names the closest scores for the owner only", () => {
     "below floor",
     { ...passingReport, partnerOneLikenessScore: 0.4, pass: false },
     { buffer: Buffer.from("x"), mimeType: "image/jpeg" },
-    "gpt-image-2.5-sunburst",
+    "gpt-image-2.6-sunburst",
   );
   const failure = describeGalleryFailure(err);
   assert.equal(failure.category, "quality");

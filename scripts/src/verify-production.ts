@@ -129,7 +129,7 @@ function checkGalleryQaEvidence(): CheckResult {
   try {
     const report = readJsonFile(reportPath) as {
       failed?: unknown;
-      models?: { image?: unknown; qualityGate?: unknown };
+      models?: { image?: unknown; video?: unknown; qualityGate?: unknown };
       inputs?: {
         consentConfirmed?: unknown;
         couple?: unknown;
@@ -172,8 +172,11 @@ function checkGalleryQaEvidence(): CheckResult {
     if (report.summary?.reelReady !== true || typeof report.reelPath !== "string") {
       failures.push("motion reel is missing");
     }
-    if (report.models?.image !== "gpt-image-2.5-sunburst") {
-      failures.push("primary image model is not gpt-image-2.5-sunburst");
+    if (report.models?.image !== "gpt-image-2.6-sunburst") {
+      failures.push("primary image model is not gpt-image-2.6-sunburst");
+    }
+    if (process.env.GALLERY_VIDEO_MODE === "gemini-omni-1.2-flash" && report.models?.video !== process.env.GALLERY_VIDEO_MODE) {
+      failures.push("QA did not produce a reviewed Gemini Omni clip");
     }
     if (report.models?.qualityGate !== "on") failures.push("quality gate was not enabled");
     if (!numberAtLeast(report.summary?.minLikenessScore, 0.82)) {

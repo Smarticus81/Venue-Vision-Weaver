@@ -1,3 +1,4 @@
+import { IMAGE_MODEL, interactionBody, interactionOptions, readInteraction } from "./geminiInteractions.js";
 import sharp from "sharp";
 import type { ReferenceAspectRatio } from "./referenceImage.js";
 import { logger } from "./logger.js";
@@ -35,17 +36,17 @@ import {
 const DEFAULT_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_IMAGE_TIMEOUT_MS = 180_000;
 /**
- * Production model chain. gpt-image-2.5-sunburst is the primary renderer: it is
+ * Production model chain. gpt-image-2.6-sunburst is the primary renderer: it is
  * OpenAI's precision image model, tuned for edits that preserve the subjects
  * and structures of the reference images, which is exactly what a gallery still
  * needs (both partners' faces plus the real venue architecture).
- * gpt-image-2.5-flare is the faster sibling and takes over when Sunburst is
+ * gpt-image-2.6-flare is the faster sibling and takes over when Sunburst is
  * unavailable; the Gemini native image models remain as a last-resort fallback.
  */
 const DEFAULT_IMAGE_MODELS = [
-  "gpt-image-2.5-sunburst",
-  "gpt-image-2.5-flare",
-  "gemini-3-pro-image",
+  "gpt-image-2.6-sunburst",
+  "gpt-image-2.6-flare",
+  IMAGE_MODEL,
 ];
 const MAX_TOTAL_REFERENCE_IMAGES = 14;
 const MAX_COUPLE_REFERENCES = 3;
@@ -529,7 +530,12 @@ async function renderWithGemini(params: {
   try {
     // The key travels in the x-goog-api-key header, never the query string,
     // so it cannot leak into proxy or error logs that record URLs.
-    res = await fetch(`${geminiApiBase()}/models/${model}:generateContent`, {
+    res = model === IMAGE_MODEL
+      ? await fetch(`${geminiApiBase()}/interactions`, interactionOptions(apiKey, signal,
+          interactionBody(model, body.contents[0]!.parts, {
+            type: "image", mime_type: "image/jpeg", image_size: imageSize, aspect_ratio: aspectRatio,
+          })))
+      : await fetch(`${geminiApiBase()}/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(body),
@@ -561,6 +567,15 @@ async function renderWithGemini(params: {
     });
   }
 
+  if (model === IMAGE_MODEL) {
+    const {output, usage} = readInteraction(text, "image");
+    if (!output.data || output.mime_type !== "image/jpeg") throw new Error("Gemini did not return a JPEG.");
+    return {
+      buffer: Buffer.from(output.data, "base64"),
+      size: imageSize,
+      usage: {inputTokens: usage?.total_input_tokens, outputTokens: usage?.total_output_tokens},
+    };
+  }
   let json: GeminiResponse;
   try {
     json = JSON.parse(text) as GeminiResponse;
@@ -612,7 +627,7 @@ async function renderWithGemini(params: {
 /**
  * Generate one gallery still with the configured image model chain.
  *
- * The chain leads with OpenAI's gpt-image-2.5 models through the
+ * The chain leads with OpenAI's gpt-image-2.6 models through the
  * `/v1/images/edits` endpoint and falls back to the Gemini native image models
  * only when a model is unavailable (explicit model-not-found codes, 404, 429,
  * 5xx, or no answer before its timeout). Couple references are sent first to

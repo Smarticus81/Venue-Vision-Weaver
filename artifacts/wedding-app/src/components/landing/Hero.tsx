@@ -1,66 +1,116 @@
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Images } from "lucide-react";
+import { useState } from "react";
 import { Link } from "wouter";
 import type { TrialConfig } from "@workspace/api-client-react";
-import { HERO_IMAGE } from "@/lib/brandAssets";
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { GALLERY_FRAMES } from "@/lib/brandAssets";
 import { track } from "@/lib/track";
 
-/*
- * Hero (funnel-ux.md 3.2, fallback variant). No same-composition before/after
- * pair exists among the committed assets, so the reveal handle is not built;
- * the figure is the committed diptych — the empty space on the left, the
- * couple in it on the right — which carries the same argument statically.
- * Nothing here waits on JavaScript: the headline, the CTA and the image are
- * in the first paint, and the image is the LCP element.
- */
-export function Hero({ trial }: { trial: TrialConfig }) {
+const scenes = [
+  { id: "terrace", label: "Venue", alt: "Empty stone terrace at a hillside villa in the evening sun" },
+  { id: "villa", label: "Wedding", alt: "A newlywed couple walking together across the same villa terrace" },
+];
+
+function SampleGallery() {
+  const [index, setIndex] = useState(0);
+  const frame = GALLERY_FRAMES[index]!;
+  const move = (delta: number) => setIndex((i) => (i + delta + GALLERY_FRAMES.length) % GALLERY_FRAMES.length);
   return (
-    <section className="venue-hero page-width">
-      <div className="hero-copy">
-        <p className="eyebrow">For wedding venues</p>
-        <h1>
-          Turn tours
+    <Dialog>
+      <DialogTrigger className="gv-sample">
+        <Images size={19} aria-hidden />
+        View examples
+      </DialogTrigger>
+      <DialogContent
+        className="gv-lightbox"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") move(-1);
+          if (event.key === "ArrowRight") move(1);
+        }}
+      >
+        <DialogTitle>Wedding previews</DialogTitle>
+        <DialogDescription>AI examples from different spaces</DialogDescription>
+        <img src={frame.src} alt={frame.alt} />
+        <div>
+          <button type="button" aria-label="Previous image" onClick={() => move(-1)}>
+            <ArrowLeft />
+          </button>
+          <span aria-live="polite">
+            {index + 1} / 4 &ensp; {index === 3 ? "Evening walk" : frame.label}
+          </span>
+          <button type="button" aria-label="Next image" onClick={() => move(1)}>
+            <ArrowRight />
+          </button>
+        </div>
+        <Link
+          href="/create-venue"
+          className="action-primary"
+          data-testid="sample-register"
+          onClick={() => track("cta_click", { placement: "sample_gallery" })}
+        >
+          Try it at your venue <ArrowRight size={17} aria-hidden />
+        </Link>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function Hero({ trial }: { trial: TrialConfig }) {
+  const [active, setActive] = useState("villa");
+  return (
+    <section className="gv-hero" aria-labelledby="gv-title">
+      <div className="gv-stage">
+        {scenes.map(({ id, alt }) => (
+          <img
+            key={id}
+            src={`/brand/${id}-1920.webp`}
+            srcSet={`/brand/${id}-960.webp 960w, /brand/${id}-1920.webp 1920w`}
+            sizes="(max-width: 680px) 960px, 100vw"
+            fetchPriority={id === "villa" ? "high" : "low"}
+            width={1920}
+            height={819}
+            aria-hidden={active !== id}
+            alt={alt}
+          />
+        ))}
+      </div>
+      <div className="gv-copy page-width">
+        <p className="gv-kicker">For wedding venues</p>
+        <h1 id="gv-title">
+          Your venue.
           <br />
-          into <em>bookings.</em>
+          Their wedding.
         </h1>
-        <p className="hero-description">
-          A couple tours your venue. Before they leave, they see realistic images and a short reel of
-          themselves getting married there, with your date link attached. They send it to family.
-          They pick you.
+        <p>
+          Show couples their wedding at your venue with four AI photos, a short film and a direct link to check
+          their date.
         </p>
-        <div className="action-row">
+        <div className="gv-actions">
           <Link
             href="/create-venue"
             className="action-primary"
             data-testid="venue-hero-register"
             onClick={() => track("cta_click", { placement: "hero" })}
           >
-            Start free — {trial.credits} galleries <ArrowRight size={18} aria-hidden />
+            Start free <ArrowRight size={19} aria-hidden />
           </Link>
-          <a href="#how-it-works" className="text-link">
-            See how it works
-          </a>
+          <SampleGallery />
         </div>
-        <p className="hero-note">
-          <Check size={15} aria-hidden /> No card. Setup takes a few minutes. {trial.days}-day trial.
-        </p>
+        <small>
+          {trial.credits} free galleries · {trial.days} days · No card required
+        </small>
       </div>
-      <figure className="hero-photo">
-        <img
-          src={HERO_IMAGE.src}
-          srcSet={HERO_IMAGE.srcSet}
-          sizes={HERO_IMAGE.sizes}
-          width={HERO_IMAGE.width}
-          height={HERO_IMAGE.height}
-          alt={HERO_IMAGE.alt}
-          fetchPriority="high"
-          loading="eager"
-          decoding="async"
-        />
-        <figcaption>
-          <span>An example venue, empty</span>
-          <span>The couple in it · AI preview</span>
-        </figcaption>
-      </figure>
+      <div className="gv-caption page-width">
+        <span>AI preview &nbsp; / &nbsp; Villa terrace</span>
+        <div role="group" aria-label="Compare the venue before and after">
+          {scenes.map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={active === id} onClick={() => setActive(id)}>
+              <img src={`/brand/${id}-960.webp`} alt="" />
+              {label} {active === id && <Check aria-hidden size={15} />}
+            </button>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

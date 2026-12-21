@@ -78,7 +78,7 @@ export default function ClaimPage() {
               <p>
                 We wrote to you because {venue.venueName}
                 {venue.region ? ` in ${venue.region}` : ""} is the kind of venue couples tour and then
-                compare on feel. Dreemer shows a touring couple realistic images and a short reel of
+                compare on feel. Glimpse Venue shows a touring couple realistic images and a short reel of
                 themselves getting married at your spaces, with your date link attached, before they
                 tour the next place.
               </p>
@@ -158,7 +158,7 @@ export default function ClaimPage() {
                 </button>
               ) : (
                 <Link href="/" className="text-link">
-                  See how Dreemer works
+                  See how Glimpse Venue works
                 </Link>
               )}
             </div>

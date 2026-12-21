@@ -866,3 +866,25 @@ final ask. CTAs escalate: "Start free" (header) → "Start with 5 free galleries
   same treatment needed there.
 - Consider a scroll-scrubbed gallery-develop moment using real generated assets
   (Higgsfield) once budget for bespoke hero media is approved.
+
+## Glimpse Venue · the terrace
+
+This page exists to get wedding venue sales teams to start a trial because couples
+can see their wedding in that specific space and ask about dates from the gallery.
+
+    [paired arches / Glimpse Venue]     [how / price / sign in / trial]
+    [outcome / CTA / sample]                   [wedding on terrace]
+    [AI example disclosure]                 [empty | with couple]
+    [three steps]    [cost calculator / plans]    [privacy / start]
+
+One edge-to-edge photographic stage. An empty estate switches to the same
+terrace with the couple in place. Neither frame is a real client property.
+Two original synthetic images, self-hosted WebP. The gallery examples are
+separate Higgsfield portfolio studies. No autoplay, countdown or fabricated
+bookings. The signature is a manual dissolve with native buttons and a
+reduced motion cut. Keep the faces clear on phones by moving the copy below.
+
+Dusk #191C16, paper #FAF8F0, olive #535C3B, pollen #E6EBAA, chalk #FFFDF6.
+Instrument Serif regular for invitations and headings, Figtree for actions and
+body, small tracked labels. 16px base, 1.25 scale up to fluid 112px display.
+The product mark traces the venue's paired arches. Dreemer Inc is the parent.

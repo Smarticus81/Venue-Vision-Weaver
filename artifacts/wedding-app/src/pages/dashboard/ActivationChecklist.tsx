@@ -34,8 +34,7 @@ const STEP_COPY: Record<ActivationStepId, { title: string; body: string; action:
 };
 
 /**
- * Five steps from a fresh venue to a paying one. Hidden once everything is
- * done; collapsible once the first gallery exists so it stops shouting.
+ * Keep the next setup action visible and the full checklist available on demand.
  */
 export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
   const { organization, venue, readiness, sessions } = ctx;
@@ -48,7 +47,7 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
     plan: organization.plan,
     firstPaidAt: organization.firstPaidAt,
   });
-  const [collapsed, setCollapsed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   if (activation.complete) return null;
 
@@ -61,7 +60,7 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
           <p className="eyebrow text-brand">Getting started</p>
           <h2 id="activation-title" className="mt-1">
             {activation.doneCount === 0
-              ? "Your first gallery in a few minutes"
+              ? "Set up your first tour"
               : `${activation.total - activation.doneCount} ${activation.total - activation.doneCount === 1 ? "step" : "steps"} to go`}
           </h2>
         </div>
@@ -71,18 +70,18 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
           <div className="checklist-progress-bar" aria-hidden="true">
             <span style={{ width: `${pct}%` }} />
           </div>
-          <span aria-hidden={collapsed ? undefined : true}>
+          <span aria-hidden={expanded ? true : undefined}>
             {activation.doneCount} of {activation.total}
           </span>
-          {coupleGalleries > 0 ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed}>
-              {collapsed ? "Show" : "Hide"}
+          {activation.next ? (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((c) => !c)} aria-expanded={expanded}>
+              {expanded ? "Next step" : "All steps"}
             </Button>
           ) : null}
         </div>
       </div>
 
-      {!collapsed ? (
+      {expanded ? (
         <ol className="checklist">
           {activation.steps.map((step, index) => {
             const copy = STEP_COPY[step.id];
@@ -109,6 +108,13 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
             );
           })}
         </ol>
+      ) : activation.next ? (
+        <div className="gv-next">
+          <div><h3>{STEP_COPY[activation.next].title}</h3>
+            <p>{STEP_COPY[activation.next].body} {activation.steps.find(s => s.id === activation.next)?.detail}</p>
+          </div>
+          <StepAction ctx={ctx} step={activation.next} label={STEP_COPY[activation.next].action} primary />
+        </div>
       ) : null}
     </section>
   );

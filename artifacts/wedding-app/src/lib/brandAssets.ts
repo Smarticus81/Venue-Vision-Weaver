@@ -4,21 +4,8 @@
  * 9d6bf43d-32da-4f4d-8dd1-a92697e06169 for the garden set); the landing page
  * labels it that way wherever it appears.
  *
- * The hero is one diptych — the empty orangery on the left, the couple in it
- * on the right — served as a srcset (800w = 74 KB, 1200w, 1400w) so phones
- * never download the desktop file. compare-room / compare-couple are the two
- * halves of the same frame, used as a 2-up in the compare section.
+ * The interactive villa pair in Hero is separate from these samples.
  */
-
-export const HERO_IMAGE = {
-  src: "/brand/hero-800.webp",
-  srcSet: "/brand/hero-800.webp 800w, /brand/hero-1200.webp 1200w, /brand/hero-1400.webp 1400w",
-  /** Keep in sync with .venue-hero grid columns in index.css. */
-  sizes: "(max-width: 760px) calc(100vw - 32px), (max-width: 1050px) calc(50vw - 24px), min(640px, 50vw)",
-  width: 1400,
-  height: 1045,
-  alt: "An empty orangery ceremony space with a flower arch on the left, and the same venue with a couple walking its garden path on the right, AI preview",
-} as const;
 
 export const COMPARE_IMAGES = {
   room: {

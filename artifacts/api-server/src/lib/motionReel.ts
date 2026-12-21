@@ -6,20 +6,7 @@ import { existsSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import {
-  ICON_BODY_PATH,
-  ICON_LINE_PATHS,
-  ICON_LINE_STROKE,
-  ICON_SPARK_PATHS,
-  ICON_SPARK_STROKE,
-  LOCKUP_GAP,
-  LOCKUP_HEIGHT,
-  LOCKUP_ICON_OFFSET_Y,
-  LOCKUP_ICON_SCALE,
-  LOCKUP_ICON_WIDTH,
-  LOCKUP_WIDTH,
-  WORDMARK_PATHS,
-  WORDMARK_STROKE,
-  coral,
+  VENUE_ARCH,
   font,
   ink,
   ivory,
@@ -206,34 +193,7 @@ export function layoutVenueTitle(
 }
 
 /** Width of the Dreemer lockup on the title card, in output pixels. */
-const TITLE_LOCKUP_WIDTH = 420;
-
-/**
- * The lockup drawn from the brand geometry (no font needed), scaled to
- * TITLE_LOCKUP_WIDTH and centred horizontally with its top edge at `top`.
- */
-function reelLockupSvg(top: number): string {
-  const scale = TITLE_LOCKUP_WIDTH / LOCKUP_WIDTH;
-  const left = (REEL_WIDTH - TITLE_LOCKUP_WIDTH) / 2;
-  const wordX = LOCKUP_ICON_WIDTH + LOCKUP_GAP;
-  return `<g transform="translate(${left} ${top}) scale(${scale})">
-        <g transform="translate(0 ${LOCKUP_ICON_OFFSET_Y}) scale(${LOCKUP_ICON_SCALE})">
-          <path d="${ICON_BODY_PATH}" fill="${coral[500]}"/>
-          <g fill="none" stroke="${coral[400]}" stroke-width="${ICON_LINE_STROKE}" stroke-linecap="round">
-            ${ICON_LINE_PATHS.map((d) => `<path d="${d}"/>`).join("\n            ")}
-          </g>
-          <g fill="none" stroke="${coral[400]}" stroke-width="${ICON_SPARK_STROKE}" stroke-linecap="round">
-            ${ICON_SPARK_PATHS.map((d) => `<path d="${d}"/>`).join("\n            ")}
-          </g>
-        </g>
-        <g transform="translate(${wordX} 0)" fill="none" stroke="${ivory[100]}" stroke-width="${WORDMARK_STROKE}" stroke-linejoin="round">
-          ${WORDMARK_PATHS.map((d) => `<path d="${d}"/>`).join("\n          ")}
-        </g>
-      </g>`;
-}
-
-/**
- * Branded opening card: the Dreemer lockup, "CREATED FOR" and the venue
+/** The Glimpse Venue lockup and venue
  * name, all drawn as paths. `scale` renders the same 1280x720 layout at a
  * multiple of that size (the reel uses its supersampled size).
  */
@@ -245,8 +205,8 @@ export async function buildReelTitleCard(
   if (!venueName) return null;
 
   const trimmedName = venueName.slice(0, 90);
-  const lockupTop = 220;
-  const lockupHeight = LOCKUP_HEIGHT * (TITLE_LOCKUP_WIDTH / LOCKUP_WIDTH);
+  const lockupTop = 174;
+  const lockupHeight = 108;
   const createdForTop = Math.round(lockupTop + lockupHeight + 84);
   const strokeName = strokeTextFor(trimmedName);
   // Names in scripts the stroke alphabet cannot draw keep the text element
@@ -284,15 +244,16 @@ export async function buildReelTitleCard(
           <stop offset="100%" stop-color="${ink[800]}"/>
         </linearGradient>
         <radialGradient id="glow" cx="50%" cy="40%" r="58%">
-          <stop offset="0%" stop-color="${coral[500]}" stop-opacity="0.16"/>
-          <stop offset="55%" stop-color="${coral[500]}" stop-opacity="0.05"/>
-          <stop offset="100%" stop-color="${coral[500]}" stop-opacity="0"/>
+          <stop offset="0%" stop-color="#E6EBAA" stop-opacity="0.16"/>
+          <stop offset="55%" stop-color="#E6EBAA" stop-opacity="0.05"/>
+          <stop offset="100%" stop-color="#E6EBAA" stop-opacity="0"/>
         </radialGradient>
       </defs>
       <rect width="100%" height="100%" fill="url(#bg)"/>
       <rect width="100%" height="100%" fill="url(#glow)"/>
-      ${reelLockupSvg(lockupTop)}
-      ${strokeTextSvg({ text: "CREATED FOR", centerX: REEL_WIDTH / 2, top: createdForTop, capHeight: 15, color: ink[300], strokeUnits: 11 })}
+      <path d="${VENUE_ARCH}" transform="translate(610 ${lockupTop}) scale(1.5)" stroke="#E6EBAA" stroke-width="1.8" fill="none"/>
+      ${strokeTextSvg({ text: "GLIMPSE VENUE", centerX: REEL_WIDTH / 2, top: lockupTop+82, capHeight: 26, color: ivory[100], strokeUnits: 8 })}
+      ${strokeTextSvg({ text: "AI PREVIEW AT", centerX: REEL_WIDTH / 2, top: createdForTop, capHeight: 15, color: ink[300], strokeUnits: 11 })}
       ${venueSvg}
     </svg>`;
 
@@ -529,6 +490,7 @@ export async function buildKenBurnsSlideshow(
   secondsPerSlide = 4,
   branding: MotionReelBrandingOptions = {},
   signal?: AbortSignal,
+  motion?: {index:number;buffer:Buffer},
 ): Promise<Buffer> {
   if (slides.length === 0) throw new Error("buildKenBurnsSlideshow: no slides provided");
 
@@ -541,6 +503,10 @@ export async function buildKenBurnsSlideshow(
   try {
     for (let i = 0; i < reelSlides.length; i++) {
       signal?.throwIfAborted();
+      if (motion && i === motion.index + (titleCard ? 1 : 0)) {
+        clipBuffers.push(motion.buffer);
+        continue;
+      }
       const frame = await composeReelFrame(reelSlides[i]!);
       if (frame.letterboxed) letterboxed += 1;
       const clipPath = await tmpFile(`-clip-${i}.mp4`);

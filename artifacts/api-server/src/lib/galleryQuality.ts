@@ -1,3 +1,4 @@
+import { REVIEW_MODEL, readInteraction, reviewBody, sendReview } from "./geminiInteractions.js";
 import sharp from "sharp";
 import { z } from "zod";
 import { logger } from "./logger.js";
@@ -11,7 +12,7 @@ import {
 type ImageRef = { buffer: Buffer; mimeType: string; coverage?: VenueMediaCoverage | null };
 
 const DEFAULT_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const QUALITY_MODEL = process.env.GEMINI_QUALITY_MODEL ?? "gemini-2.5-pro";
+const QUALITY_MODEL = process.env.GEMINI_QUALITY_MODEL ?? REVIEW_MODEL;
 const MIN_LIKENESS_SCORE = Number(process.env.GALLERY_MIN_LIKENESS_SCORE ?? "0.82");
 const MIN_PARTNER_LIKENESS_SCORE = Number(process.env.GALLERY_MIN_PARTNER_LIKENESS_SCORE ?? "0.78");
 const MIN_VENUE_SCORE = Number(process.env.GALLERY_MIN_VENUE_SCORE ?? "0.8");
@@ -429,13 +430,7 @@ async function buildJudgeRequest(params: JudgeFrameParams): Promise<string> {
     );
   });
 
-  return JSON.stringify({
-    contents: [{ role: "user", parts }],
-    generationConfig: {
-      responseMimeType: "application/json",
-      temperature: 0,
-    },
-  });
+  return reviewBody(QUALITY_MODEL, parts);
 }
 
 /** One judge call. Throws GalleryJudgeUnavailableError (retryable or not) or JudgeFormatError. */
@@ -445,12 +440,7 @@ async function callJudgeOnce(apiKey: string, body: string, signal?: AbortSignal)
   let res: Response;
   let text: string;
   try {
-    res = await fetch(`${geminiApiBase()}/models/${QUALITY_MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body,
-      signal: combined,
-    });
+    res = await sendReview(geminiApiBase(), QUALITY_MODEL, apiKey, body, combined);
     text = await res.text();
   } catch (err) {
     if (signal?.aborted) throw err;
@@ -464,15 +454,19 @@ async function callJudgeOnce(apiKey: string, body: string, signal?: AbortSignal)
     // will not fix themselves within a session.
     const retryable = res.status === 408 || res.status === 429 || res.status >= 500;
     throw new GalleryJudgeUnavailableError(
-      `Gallery quality judge failed (${res.status}): ${text.slice(0, 600)}`,
+      `Gallery quality judge failed (${res.status})`,
       retryable,
     );
   }
   let json: GeminiQualityResponse;
   try {
-    json = JSON.parse(text) as GeminiQualityResponse;
+    if (QUALITY_MODEL === REVIEW_MODEL) {
+      json = { candidates: [{ content: { parts: [{ text: readInteraction(text, "text").output.text ?? "" }] } }] };
+    } else {
+      json = JSON.parse(text) as GeminiQualityResponse;
+    }
   } catch {
-    throw new JudgeFormatError(`Gallery quality judge returned non-JSON body: ${text.slice(0, 240)}`);
+    throw new JudgeFormatError(`Gallery quality judge returned an invalid response`);
   }
   if (json.error) {
     throw new GalleryJudgeUnavailableError(

@@ -12,7 +12,7 @@ import {
   GeneratedStillRejectedError,
   type GeneratedStillResult,
 } from "./stillImageClient.js";
-import { buildKenBurnsSlideshow } from "./motionReel.js";
+import { buildGalleryReel } from "./cinematicReel.js";
 import type { GalleryStyle } from "./galleryStyles.js";
 import {
   buildSceneKontextPrompt,
@@ -553,7 +553,7 @@ export function primarySceneError(errors: unknown[]): unknown {
 export interface GalleryRunDeps extends GalleryRenderDeps {
   store: GalleryStore;
   polish: (raw: Buffer, sceneIndex: number) => Promise<Buffer>;
-  buildReel: (slides: Buffer[], venueName: string | null | undefined, signal?: AbortSignal) => Promise<Buffer>;
+  buildReel: (...args: Parameters<typeof buildGalleryReel>) => Promise<{reel:Buffer;model:string}>;
   slots: Semaphore;
 }
 
@@ -639,10 +639,15 @@ export async function processGallerySession(
   }
 
   logger.info({ sessionId, venueName: ctx.venueName }, "Building motion reel from gallery stills");
-  const reelBuffer = await deps.buildReel(polishedSlides as Buffer[], ctx.venueName, signal);
+  const {reel: reelBuffer, model} = await deps.slots.run(() => deps.buildReel(
+    polishedSlides as Buffer[], ctx.venueName, signal, {
+      sessionId, consent: !!session.consentAt,
+      passed: outcomes.map(outcome => outcome.judgeStatus === "passed"),
+      coupleReferences: coupleBuffers, venueReferences: venueBuffers, judgeFrame: deps.judgeFrame,
+    }), signal);
   signal?.throwIfAborted();
   const reelKey = await uploadBuffer(reelBuffer, "video/mp4");
-  await deps.store.insertAsset({ sessionId, objectKey: reelKey, assetType: "video", displayOrder: 0 });
+  await deps.store.insertAsset({ sessionId, objectKey: reelKey, assetType: "video", displayOrder: 0, generationModel: model });
 
   const publicAssets = await deps.store.listAssets(sessionId);
   if (!hasCompletePublicGalleryAssets(publicAssets)) {
@@ -735,7 +740,7 @@ export function defaultGalleryRunDeps(): GalleryRunDeps {
     ...defaultGalleryRenderDeps,
     store: dbGalleryStore,
     polish: (raw, sceneIndex) => polishGalleryFrame(raw, { sceneIndex }),
-    buildReel: (slides, venueName, signal) => buildKenBurnsSlideshow(slides, 4, { venueName }, signal),
+    buildReel: buildGalleryReel,
     slots: renderSlots,
   };
 }

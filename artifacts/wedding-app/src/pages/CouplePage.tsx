@@ -52,7 +52,7 @@ const COUPLE_REFERENCE_GUIDANCE = [
 ] as const;
 const ACCEPTED_PHOTO_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const STEP_LABELS = ["Your venue", "Your photos", "Your look"] as const;
+const STEP_LABELS = ["Your photos", "Look & delivery"] as const;
 
 type SlotIndex = 0 | 1 | 2;
 
@@ -343,7 +343,8 @@ export default function CouplePage() {
   const stylesQuery = useListGalleryStyles();
   const createSession = useCreateSession();
 
-  const [step, setStep] = useState(1);
+  // Stored draft step numbers are stable across upgrades. The old welcome is now part of photos.
+  const [step, setStep] = useState(2);
   const [slots, setSlots] = useState<Slots>(EMPTY_SLOTS);
   const slotsRef = useRef<Slots>(EMPTY_SLOTS);
   slotsRef.current = slots;
@@ -373,10 +374,10 @@ export default function CouplePage() {
   useEffect(() => {
     if (!slug) return;
     const saved = loadCoupleDraft(sessionStore(), slug, Date.now());
-    const initial = resumableStep(saved, 0, MIN_COUPLE_PHOTOS);
+    const initial = Math.max(2, resumableStep(saved, 0, MIN_COUPLE_PHOTOS));
     if (saved) {
       setDraft({ ...saved, step: initial });
-      setRestoredDraft(initial >= 2);
+      setRestoredDraft(!!(saved.coupleEmail || saved.coupleName || saved.weddingMonth));
     }
     setStep(initial);
     setDraftLoaded(true);
@@ -419,14 +420,14 @@ export default function CouplePage() {
         return;
       }
       const filled = slotsRef.current.filter(Boolean).length;
-      setStep(wanted >= 3 && filled < MIN_COUPLE_PHOTOS ? 2 : Math.min(Math.max(wanted, 1), 3));
+      setStep(wanted >= 3 && filled < MIN_COUPLE_PHOTOS ? 2 : Math.min(Math.max(wanted, 2), 3));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   useEffect(() => {
-    if (step > 1) {
+    if (step >= 2) {
       mainRef.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
     }
@@ -498,6 +499,7 @@ export default function CouplePage() {
           }
         }),
       );
+      setConsent(false);
       setRestoredDraft(false);
     },
     [toast],
@@ -678,20 +680,21 @@ export default function CouplePage() {
       mainClassName="cp-main"
       footerNote="Images are AI previews made from your photos and the venue's own photos."
     >
-      {step <= 3 ? <StepProgress step={step} /> : null}
+      {step <= 3 ? <StepProgress step={step - 1} /> : null}
       <div className="cp-step" key={step}>
-        {step === 1 && (
-          <VenueWelcome venue={venue} retentionDays={config.retentionDays} onNext={() => goToStep(2)} />
-        )}
         {step === 2 && (
+          <section className="cp-welcome">
+          <VenuePhoto venue={venue} />
           <PhotoStep
+            venue={venue}
+            retentionDays={config.retentionDays}
             slots={slots}
             restoredDraft={restoredDraft}
             onAdd={placePhotos}
-            onRemove={(index) => updateSlot(index, null)}
-            onBack={() => goToStep(1)}
+            onRemove={(index) => { setConsent(false); updateSlot(index, null); }}
             onNext={() => goToStep(3)}
           />
+          </section>
         )}
         {step === 3 && (
           <DetailsStep
@@ -739,22 +742,11 @@ function StepProgress({ step }: { step: number }) {
   );
 }
 
-/* ————— Step 1: the venue ————— */
-
-function VenueWelcome({
-  venue,
-  retentionDays,
-  onNext,
-}: {
-  venue: VenuePublicResponse;
-  retentionDays: number;
-  onNext: () => void;
-}) {
+function VenuePhoto({ venue }: { venue: VenuePublicResponse }) {
   const photos = venue.media.slice(0, 6);
   const [active, setActive] = useState(0);
   const current = photos[active] ?? photos[0];
   return (
-    <section className="cp-welcome">
       <figure className="cp-welcome__media">
         {current ? (
           <img
@@ -777,46 +769,18 @@ function VenueWelcome({
           </div>
         ) : null}
       </figure>
-      <div className="cp-welcome__copy">
-        <p className="eyebrow">A preview of your day</p>
-        <h1>
-          See the two of you at <span className="cp-nowrap">{venue.name}.</span>
-        </h1>
-        <p className="cp-lede">
-          {venue.tagline?.trim() || "Add two or three photos of you, pick a look, and we'll imagine your day here."}
-        </p>
-        <ul className="cp-welcome__facts">
-          <li>Four images and a short reel, set in this venue's real spaces</li>
-          <li>Usually ready in about five minutes</li>
-          <li>Free for you. {venue.name} covers it.</li>
-        </ul>
-        <Button variant="brand" size="lg" className="cp-primary" onClick={onNext} data-testid="visualize-cta">
-          Start our preview <ArrowRight />
-        </Button>
-        <p className="cp-fineprint">
-          These are AI previews, not photographs. Your photos are used only for this gallery and deleted{" "}
-          {retentionDays} days after it's ready. <Link href="/privacy">How we handle photos</Link>
-        </p>
-      </div>
-    </section>
   );
 }
 
-/* ————— Step 2: photos ————— */
-
 function PhotoStep({
-  slots,
-  restoredDraft,
-  onAdd,
-  onRemove,
-  onBack,
-  onNext,
+  venue, retentionDays, slots, restoredDraft, onAdd, onRemove, onNext,
 }: {
+  venue: VenuePublicResponse;
+  retentionDays: number;
   slots: Slots;
   restoredDraft: boolean;
   onAdd: (files: File[], startAt: number | null) => Promise<void>;
   onRemove: (index: number) => void;
-  onBack: () => void;
   onNext: () => void;
 }) {
   const filled = slots.filter(Boolean).length;
@@ -844,12 +808,9 @@ function PhotoStep({
   return (
     <section className="cp-panel" aria-labelledby="photos-heading">
       <header className="cp-panel__head">
-        <p className="eyebrow">Your photos</p>
-        <h1 id="photos-heading">Two or three photos of you</h1>
-        <p className="cp-lede">
-          Clear, well lit, faces forward. One of you together plus one of each of you works best.{" "}
-          <span>Pick distinct angles or expressions.</span>
-        </p>
+        <h1 id="photos-heading">Your day at {venue.name}</h1>
+        <p className="cp-lede">Get four AI images and a short reel, free from {venue.name}.</p>
+        <p>Choose 2 or 3 clear photos. Start with one together, then add portraits with distinct angles or expressions.</p>
         {restoredDraft ? (
           <p className="cp-note" role="status">
             Your details are saved. Photos aren't kept when a page reloads, so add them again here.
@@ -875,8 +836,8 @@ function PhotoStep({
           {busy ? "Preparing your photos…" : status}
         </p>
         {filled < MAX_COUPLE_PHOTOS ? (
-          <button type="button" className="cp-textbutton" onClick={() => bulkRef.current?.click()} disabled={busy}>
-            <ImagePlus size={16} /> Choose several at once
+          <button type="button" className="cp-textbutton" data-testid="visualize-cta" onClick={() => bulkRef.current?.click()} disabled={busy}>
+            <ImagePlus size={16} /> Select photos
           </button>
         ) : null}
         <input
@@ -894,9 +855,9 @@ function PhotoStep({
       </p>
 
       <div className="cp-actions">
-        <Button variant="ghost" onClick={onBack}>
-          <ArrowLeft /> Back
-        </Button>
+        <p className="cp-fineprint">Source photos deleted {retentionDays} days after delivery.{" "}
+          <Link href="/privacy">Photo privacy</Link>
+        </p>
         <Button
           variant="brand"
           size="lg"
@@ -905,7 +866,7 @@ function PhotoStep({
           disabled={!ready || busy}
           data-testid="choose-style-button"
         >
-          Choose your look <ArrowRight />
+          Continue <ArrowRight />
         </Button>
       </div>
     </section>
@@ -1035,6 +996,7 @@ function DetailsStep({
   onSubmit: () => void;
   submitting: boolean;
 }) {
+  const [extrasOpen, setExtrasOpen] = useState(!!(draft.coupleName || draft.weddingMonth));
   const months = useMemo(() => weddingMonthOptions(new Date()), []);
   const emailValid = EMAIL_PATTERN.test(draft.coupleEmail.trim());
   const canSubmit =
@@ -1054,8 +1016,7 @@ function DetailsStep({
   return (
     <section className="cp-panel" aria-labelledby="details-heading">
       <header className="cp-panel__head">
-        <p className="eyebrow">Your look</p>
-        <h1 id="details-heading">Pick a look, then where to send it</h1>
+        <h1 id="details-heading">Choose your look</h1>
       </header>
 
       <fieldset className="cp-styles">
@@ -1125,7 +1086,7 @@ function DetailsStep({
       >
         <div className="cp-field">
           <label htmlFor="couple-email" className="cp-label">
-            Your email
+            Gallery email
           </label>
           <input
             id="couple-email"
@@ -1142,10 +1103,12 @@ function DetailsStep({
             data-testid="style-couple-email"
           />
           <p id="couple-email-help" className="cp-help">
-            Your gallery link comes here so you can find it again. No newsletters.
+            For your gallery only. No newsletters.
           </p>
         </div>
 
+        <details className="gv-extra" open={extrasOpen} onToggle={(e) => setExtrasOpen(e.currentTarget.open)}>
+        <summary>Names &amp; wedding month (optional)</summary>
         <div className="cp-field-row">
           <div className="cp-field">
             <label htmlFor="couple-name" className="cp-label">
@@ -1190,6 +1153,7 @@ function DetailsStep({
           </div>
         </div>
 
+        </details>
         <label className="cp-consent" data-checked={consent}>
           <input
             type="checkbox"
@@ -1201,7 +1165,7 @@ function DetailsStep({
           />
           <span>
             <strong>We both agree.</strong> We're both in these photos, and we're both happy for them to be used to
-            make AI preview images of us at {venue.name}. They're used for this gallery only.{" "}
+            make AI images and a video of us at {venue.name}. They're used for this gallery only.{" "}
             <Link href="/privacy">Details</Link>
           </span>
         </label>
@@ -1210,13 +1174,7 @@ function DetailsStep({
           <TurnstileCheck siteKey={venue.turnstileSiteKey} resetSignal={turnstileReset} onToken={onTurnstileToken} />
         ) : null}
 
-        <div className="cp-summary">
-          <p className="cp-summary__title">What happens next</p>
-          <p>
-            Your photos upload, then the next page shows your gallery as it's made: four AI images and a short reel,
-            usually in about five minutes. Keep that page's link to come back any time.
-          </p>
-        </div>
+        <p className="cp-help">We’ll email your private gallery link when it’s ready.</p>
 
         {formError ? (
           <p role="alert" className="cp-field-error">

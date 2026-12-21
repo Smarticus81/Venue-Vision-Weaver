@@ -248,7 +248,7 @@ const qaConfig = mergeConfig(config, {
               fs.readFileSync(
                 path.resolve(
                   import.meta.dirname,
-                  "../public/brand/compare-room.webp",
+                  "../public/brand/" + (["frame-ceremony.webp","frame-first-dance.webp","frame-golden-hour.webp","frame-reel-still.webp"][Number(u.match(/generated\/demo-(\d+)/)?.[1])-1] ?? "compare-room.webp"),
                 ),
               ),
             );
@@ -274,7 +274,8 @@ const qaConfig = mergeConfig(config, {
           }
           let data;
           const route = u.split("?")[0] ?? u;
-          if (route === "/org")
+          if (route === "/operator/access") data = { operator: false };
+          else if (route === "/org")
             data = {
               organization,
               venues: [

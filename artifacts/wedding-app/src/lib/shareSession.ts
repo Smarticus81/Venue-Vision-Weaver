@@ -165,7 +165,7 @@ export function dateCtaFor(
   const lines = [
     `Hi ${venue.name},`,
     "",
-    `We just saw our Dreemer gallery and would like to check availability${monthLabel ? ` for ${monthLabel}` : ""}.`,
+    `We just saw our Glimpse Venue gallery and would like to check availability${monthLabel ? ` for ${monthLabel}` : ""}.`,
   ];
   const couple = options.coupleName?.trim();
   if (couple) lines.push("", couple);

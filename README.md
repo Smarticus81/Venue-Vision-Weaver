@@ -1,6 +1,10 @@
-# Dreemer
+# Glimpse Venue by Dreemer Inc.
 
-Dreemer helps wedding venues turn tours into bookings. A venue signs up, loads
+The venue product is available at `/` and `/venue`. The staged company page
+at `/dreemer` links to Glimpse Bridal and Glimpse Venue. Existing venue links
+and gallery tokens keep their original paths.
+
+Glimpse Venue helps wedding venues turn tours into bookings. A venue signs up, loads
 photos of its real spaces, and gets a QR code and link. A couple who tours the
 venue scans the code, uploads a few photos of themselves, and a few minutes
 later receives a private gallery: four AI-rendered stills of the two of them
@@ -24,10 +28,12 @@ Growth) or buy credit packs.
    wait while the pipeline renders. On a tour, the coordinator can start the
    gallery from their phone in tour-day mode (`/dashboard/tour/:slug`).
 4. **Rendering**: the API server builds four scenes from the venue's own photos
-   and the couple's references (OpenAI gpt-image-2.5 first, Gemini as the
+   and the couple's references (OpenAI gpt-image-2.6 first, Gemini as the
    fallback), runs a multimodal quality gate (likeness, venue fidelity,
    composition, hard integrity checks), and assembles the motion reel with
-   ffmpeg. One credit is debited per session; failed sessions are refunded.
+   ffmpeg. Optionally include a reviewed five-second Gemini Omni clip.
+   See [rollout and verification](docs/gallery-qa.md#motion-rollout).
+   One credit is debited per session. Failed sessions are refunded.
 5. **Delivery**: the gallery is emailed to the couple automatically (or after
    the venue reviews it, if the venue turned that on) and lives at a private
    share link (`/v/:shareToken`) whose main action is "Check your date at

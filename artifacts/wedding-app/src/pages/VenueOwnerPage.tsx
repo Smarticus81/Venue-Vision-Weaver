@@ -338,7 +338,7 @@ function DashboardShell() {
 /** One quiet nudge at a time: booking link first (it is where couples land), then the trial clock. */
 function Nudges({ ctx, tab }: { ctx: DashboardContext; tab: DashboardTab }) {
   const { venue, organization } = ctx;
-  if (tab !== "settings" && !venue.bookingUrl && ctx.readiness.ready) {
+  if (tab !== "settings" && tab !== "galleries" && !venue.bookingUrl && ctx.readiness.ready) {
     return (
       <Note
         actions={
