@@ -170,8 +170,11 @@ export function failureDetailFor(err: unknown): string {
   const { detail } = describeGalleryFailure(cause);
   if (!(err instanceof GallerySceneFailureError)) return detail;
   const failed = err.scenes.filter((scene) => scene.status === "failed").map((scene) => scene.sceneId);
-  const kept = err.scenes.length - failed.length;
-  return `${detail} | scenes: ${kept} kept for retry, ${failed.length} failed (${failed.join(", ")})`.slice(0, 2000);
+  const skipped = err.scenes.filter((scene) => scene.status === "skipped").length;
+  const kept = err.scenes.length - failed.length - skipped;
+  const summary = ` | scenes: ${kept} kept for retry, ${failed.length} failed (${failed.join(", ")})` +
+    (skipped ? `, ${skipped} not attempted` : "");
+  return detail.slice(0, 2000 - summary.length) + summary;
 }
 
 /**
@@ -418,6 +421,7 @@ async function claimSession(sessionId: number): Promise<CoupleSession | null> {
  */
 async function loadExistingFrames(sessionId: number) {
   let existingUnjudged = false;
+  const existingPassed = new Set<number>();
   const rows = await db
     .select({
       objectKey: generatedAssetsTable.objectKey,
@@ -431,6 +435,7 @@ async function loadExistingFrames(sessionId: number) {
     try {
       frames.set(row.displayOrder, await fetchObjectAsBuffer(row.objectKey));
       const status = (row.qualityReport as { judgeStatus?: string } | null)?.judgeStatus;
+      if (status === "passed") existingPassed.add(row.displayOrder);
       if (status !== "passed" && status !== "below_target") existingUnjudged = true;
     } catch (err) {
       logger.warn(
@@ -444,7 +449,7 @@ async function loadExistingFrames(sessionId: number) {
         );
     }
   }
-  return { existingFrames: frames, existingUnjudged };
+  return { existingFrames: frames, existingUnjudged, existingPassed };
 }
 
 export async function loadGalleryReferences(session: CoupleSession) {
@@ -524,7 +529,7 @@ export async function processSession(sessionId: number, options: ProcessSessionO
     const { coupleBuffers, venueBuffers } = await loadGalleryReferences(session);
     signal?.throwIfAborted();
 
-    const { existingFrames, existingUnjudged } = await loadExistingFrames(sessionId);
+    const { existingFrames, existingUnjudged, existingPassed } = await loadExistingFrames(sessionId);
     logger.info(
       {
         sessionId,
@@ -544,6 +549,7 @@ export async function processSession(sessionId: number, options: ProcessSessionO
       venueName: venue.name,
       existingFrames,
       existingUnjudged,
+      existingPassed,
       deadlineAt: options.deadlineAt,
       reviewBeforeSend: venue.reviewBeforeSend,
       signal,

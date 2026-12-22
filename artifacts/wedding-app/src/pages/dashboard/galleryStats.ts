@@ -166,6 +166,22 @@ export function shortDate(iso: string, now: Date = new Date()): string {
   }).format(d);
 }
 
+/** Keep diagnostic scores and provider text out of the gallery list. */
+export function galleryFailureNote(detail?: string | null, message?: string | null): string {
+  if (detail?.startsWith("[provider_billing]")) {
+    return "The rendering service declined this request. Please contact support with the gallery number. Your photos don't need to change.";
+  }
+  if (!detail?.startsWith("[quality]")) return message || "The gallery couldn't be completed.";
+  const reason = detail.includes("hair or facial hair did not match")
+    ? "We couldn’t verify that both partners’ hair matched their photos."
+    : detail.includes("faces were not clearly visible")
+      ? "We couldn’t see both faces clearly in the finished photo."
+      : "We couldn’t confirm a close enough match to the couple and venue photos.";
+  const kept = Number(detail.match(/scenes: (\d+) kept for retry/)?.[1]);
+  const saved = kept > 0 ? ` We saved ${kept} ${kept === 1 ? "photo" : "photos"} for the retry.` : "";
+  return reason + saved;
+}
+
 /** Owner-facing quality note from the owner session detail. */
 export function qualityNote(
   summary: { belowTarget: boolean; attempts: number } | null | undefined,

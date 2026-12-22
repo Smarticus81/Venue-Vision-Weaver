@@ -879,7 +879,7 @@ test("directed sessions keep height tied to photo one and share only a checked w
       assert.match(input.prompt, /RIGHT.+15 cm taller/);
       assert.match(input.prompt, /Never add doors/);
       assert.deepEqual(input.wardrobe, rendered === 0 ? undefined : wardrobe);
-      if (!rendered++) assert.match(input.prompt, /standing head to toe/);
+      if (!rendered++) assert.match(input.prompt, /Editorial vertical wedding portrait/);
       return stillResult();
     },
     judgeFrame: async input => {
@@ -906,6 +906,70 @@ test("directed sessions keep height tied to photo one and share only a checked w
   assert.equal(rendered,4);
   assert.equal(judged,4);
   assert.ok(reel);
+});
+
+test("a directed portrait miss still saves other scenes and uses the next accepted outfit", async () => {
+  const { store, rows, readyCalls } = memoryStore();
+  const chosen = { buffer: Buffer.from("chosen"), mimeType: "image/jpeg" };
+  const { deps, attempts } = runDeps(store, {
+    slots: new Semaphore(1),
+    rankVenueReferences: async (_scene, refs) => {
+      assert.equal(refs.length, 2);
+      return [1, 0];
+    },
+    judgeFrame: async input => {
+      assert.deepEqual(input.venueReferences, [chosen]);
+      if (input.scene.id === "portrait-vertical") throw qualityError({ ...goodReport, partnerTwoHairConsistent: false });
+      assert.equal(!!input.wardrobe, input.scene.id !== "intimate-moment");
+      return goodReport;
+    },
+  });
+  await assert.rejects(processGallerySession({
+    session: { ...session, reelDirection: "signature" }, style, coupleBuffers: [ref,ref], venueBuffers: [ref, chosen],
+    uploadBuffer: async () => "/objects/uploads/test",
+  }, deps), (err: unknown) => {
+    assert.ok(err instanceof GallerySceneFailureError);
+    assert.match(failureDetailFor(err), /3 kept for retry, 1 failed \(portrait-vertical\)/);
+    return true;
+  });
+  assert.equal(attempts.filter(a => a.sceneId === "portrait-vertical").length, 4);
+  assert.deepEqual(rows.map(row => row.displayOrder), [2,3,4]);
+  assert.equal(readyCalls(), 0);
+});
+
+test("a shared block fails only the attempted scene and leaves saved photos intact", async () => {
+  const { store } = memoryStore();
+  const { deps, attempts } = runDeps(store, {
+    generateStill: async () => { throw new StillImageBlockedError("blocked"); },
+  });
+  await assert.rejects(processGallerySession({
+    session: { ...session, reelDirection: "signature" }, style, coupleBuffers: [ref,ref], venueBuffers: [ref],
+    existingFrames: new Map([[3,Buffer.from("unjudged")]]), existingUnjudged: true,
+    uploadBuffer: async () => "/objects/uploads/test",
+  }, deps), (err: unknown) => {
+    assert.ok(err instanceof GallerySceneFailureError);
+    assert.match(failureDetailFor(err), /1 kept for retry, 1 failed \(portrait-vertical\), 2 not attempted/);
+    return true;
+  });
+  assert.equal(attempts.length, 1);
+});
+
+test("a resumed directed gallery uses only a previously passed outfit and retains the unjudged hold", async () => {
+  const { store } = memoryStore([1,3].map(displayOrder => ({ displayOrder, assetType: "image", objectKey: String(displayOrder) })));
+  const checked = Buffer.from("checked");
+  const { deps, attempts } = runDeps(store, {
+    judgeFrame: async input => {
+      assert.equal(input.wardrobe, checked);
+      return goodReport;
+    },
+  });
+  const result = await processGallerySession({
+    session: { ...session, reelDirection: "signature" }, style, coupleBuffers: [ref,ref], venueBuffers: [ref],
+    existingFrames: new Map([[1,Buffer.from("unjudged")], [3,checked]]), existingPassed: new Set([3]), existingUnjudged: true,
+    uploadBuffer: async () => "/objects/uploads/test",
+  }, deps);
+  assert.equal(attempts.length, 2);
+  assert.equal(result.needsReview, true);
 });
 
 test("a high-scoring invented venue does not displace a safe fallback", async () => {

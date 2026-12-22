@@ -12,6 +12,7 @@ const {
   GalleryQualityError,
   JudgeFormatError,
   acceptanceFloorFailures,
+  assertGalleryFrameQuality,
   judgeGalleryFrame,
   parseJudgeReport,
   qualityRetryGuidanceForError,
@@ -61,9 +62,10 @@ function geminiAnswer(text: string, status = 200): Response {
   });
 }
 
-test("parseJudgeReport validates a complete verdict, clamps scores and accepts fenced JSON", () => {
+test("parseJudgeReport rejects invalid scales and accepts fenced JSON", () => {
+  assert.throws(() => parseJudgeReport(JSON.stringify({ ...passingReport, venueScore: 75 })), JudgeFormatError);
   const report = parseJudgeReport(
-    "```json\n" + JSON.stringify({ ...passingReport, venueScore: 1.4, compositionScore: "0.75" }) + "\n```",
+    "```json\n" + JSON.stringify({ ...passingReport, venueScore: 1, compositionScore: "0.75" }) + "\n```",
   );
   assert.equal(report.venueScore, 1);
   assert.equal(report.compositionScore, 0.75);
@@ -97,14 +99,59 @@ test("threshold and floor checks separate below-target frames from unusable ones
 test("retry guidance targets the specific weakness of the rejected frame", () => {
   const err = new GalleryQualityError(
     "failed",
-    { ...passingReport, partnerOneLikenessScore: 0.5, partnerIdentitySeparation: false, pass: false },
+    { ...passingReport, partnerOneLikenessScore: 0.5, partnerIdentitySeparation: false, pass: false, reasons: ["invent a new hairstyle"] },
     { buffer: Buffer.from("x"), mimeType: "image/jpeg" },
     "gpt-image-2.6-sunburst",
   );
   const guidance = qualityRetryGuidanceForError(err);
   assert.ok(guidance?.includes("partner one likeness was weak"));
   assert.ok(guidance?.includes("two distinct real partners"));
+  assert.ok(!guidance?.includes("invent a new hairstyle"));
   assert.equal(qualityRetryGuidanceForError(new Error("other")), null);
+});
+
+const disputed = {
+  ...passingReport, likenessScore: 0.75, partnerOneLikenessScore: 0.75, partnerTwoLikenessScore: 0.75,
+  venueScore: 0.75, compositionScore: 0.75, reasons: ["Strong likeness for both partners."],
+};
+
+test("a contradictory uniform grade gets one blind review of the same still, never a score boost", async () => {
+  const originalFetch = globalThis.fetch;
+  process.env.GOOGLE_AI_API_KEY = "judge-key";
+  const ref = { buffer: await tinyJpeg({ r: 100, g: 90, b: 80 }), mimeType: "image/jpeg" };
+  const params = { sessionId: 69, scene, generated: ref, coupleReferences: [ref], venueReferences: [ref] };
+  const options = { retryDelaysMs: [0, 0] };
+  const calls: string[] = [];
+  let first = disputed;
+  let second: typeof passingReport | null = passingReport;
+  globalThis.fetch = async (_url, init) => {
+    calls.push(String(init?.body));
+    const answer = calls.length === 1 ? first : second;
+    return answer ? geminiAnswer(JSON.stringify(answer)) : new Response("offline", { status: 503 });
+  };
+  try {
+    const result = await assertGalleryFrameQuality(params, options);
+    assert.equal(result?.partnerTwoLikenessScore, passingReport.partnerTwoLikenessScore);
+    assert.equal(calls.length, 2);
+    assert.ok(calls[1]!.indexOf("COUPLE REFERENCE 1:") < calls[1]!.lastIndexOf("GENERATED IMAGE"));
+    assert.ok(!calls[1]!.includes(disputed.reasons[0]!));
+    for (second of [disputed, { ...passingReport, pass: false }, { ...passingReport, partnerTwoLikenessScore: 0.84 },
+      { ...passingReport, venueScore: 0.79 }, { ...passingReport, anatomyConsistent: false }, null]) {
+      calls.length = 0;
+      await assert.rejects(assertGalleryFrameQuality(params, options), GalleryQualityError);
+      assert.equal(calls.length, second ? 2 : 3);
+    }
+    second = passingReport;
+    for (first of [{ ...disputed, pass: false }, { ...disputed, extraPeople: true },
+      { ...disputed, partnerTwoHair: { ...disputed.partnerTwoHair, generated: "hair" } },
+      { ...disputed, partnerOneLikenessScore: 0.6 }]) {
+      calls.length = 0;
+      await assert.rejects(assertGalleryFrameQuality(params, options), GalleryQualityError);
+      assert.equal(calls.length, 1);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("judgeGalleryFrame retries outages and malformed answers on the same frame, using the header key", async () => {

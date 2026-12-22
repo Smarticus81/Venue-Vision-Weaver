@@ -18,9 +18,9 @@ const GALLERY_SCENES: WeddingScene[] = [
     title: "The Portrait",
     aspectRatio: "3:4",
     coupleAction:
-      "Editorial vertical wedding portrait of the two people from the couple references. They stand close together in refined wedding attire, both faces clearly visible, looking toward the camera with natural expressions and realistic body proportions.",
+      "Editorial vertical wedding portrait, framed from mid-thigh up. Both partners stand close together in refined wedding attire at the same distance, facing the camera with natural expressions. Keep both full heads well lit, sharply resolved and large enough to see facial details.",
     venueBeat:
-      "Center them inside the venue's most photogenic interior space, with real architecture, chandeliers, columns, materials, and warm light clearly visible behind them.",
+      "Frame the couple against distinctive features visible in the first venue photograph. Keep the actual materials and lighting readable behind them.",
   },
   {
     id: "intimate-moment",
@@ -29,16 +29,16 @@ const GALLERY_SCENES: WeddingScene[] = [
     coupleAction:
       "Close intimate wedding portrait of the same couple. They stand forehead to forehead with relaxed smiles, hands gently connected, both faces unobstructed and sharp.",
     venueBeat:
-      "Frame a soft signature detail of the venue behind them, such as stained glass, sconce, wood beams, florals, stonework, or another uploaded architectural detail, softly out of focus.",
+      "Keep a distinctive feature of the first venue photograph recognizable behind the couple. Use gentle lens depth without blurring away the setting.",
   },
   {
     id: "grand-venue",
     title: "Grand Venue",
     aspectRatio: "16:9",
     coupleAction:
-      "Wide architectural wedding photograph. The same couple stands together, hand in hand, in the foreground, each occupying at least 60% of frame height. Leave architecture visible around them. Both faces and hairlines must remain sharply legible.",
+      "Wide architectural wedding photograph. Place the couple side by side in the center foreground facing the camera. The taller partner fills about 82% of frame height. Keep arms relaxed, hands naturally separated and both faces and hairlines sharply legible.",
     venueBeat:
-      "The venue dominates the frame. Preserve its full architecture, scale, materials, lighting, and signature elements from the uploaded references.",
+      "Use the width on both sides of the couple to show the real architecture. Preserve the first venue photograph's perspective, scale, materials, lighting and signature elements.",
   },
   {
     id: "celebration",
@@ -47,7 +47,7 @@ const GALLERY_SCENES: WeddingScene[] = [
     coupleAction:
       "Joyful celebration portrait of the same couple laughing naturally together in elegant wedding attire. Their expressions, face shapes, hair, skin tones, and builds match the references exactly.",
     venueBeat:
-      "Use the venue's warmest natural-light view or exterior anchor, with venue architecture visible behind them and subtle celebration energy in the air.",
+      "Use the actual light and setting of the first venue photograph with distinct venue architecture visible behind them.",
   },
 ];
 

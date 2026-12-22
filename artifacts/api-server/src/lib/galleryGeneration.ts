@@ -37,7 +37,6 @@ import { recordModelFallback, recordRenderAttempt, type RenderAttemptInput } fro
 import { preferredVenueCoveragesForScene, type VenueMediaCoverage } from "./venueMediaCoverage.js";
 import type { RenderAttemptOutcome } from "@workspace/db";
 
-const MAX_TOTAL_REFERENCE_IMAGES = 14;
 const MAX_COUPLE_REFERENCES = 3;
 
 function frameAttempts(): number {
@@ -132,11 +131,9 @@ async function selectVenueReferences(
   signal?: AbortSignal,
 ): Promise<{ sceneVenueRef: ImageRef; venueRefs: ImageRef[]; venueReferenceIndexes: number[] }> {
   const rankedIndexes = await deps.rankVenueReferences(scene, venueBuffers, signal);
-  const maxVenueReferences = Math.max(1, MAX_TOTAL_REFERENCE_IMAGES - MAX_COUPLE_REFERENCES);
-  const venueReferenceIndexes = orderVenueReferenceIndexes(scene.id, venueBuffers, rankedIndexes).slice(
-    0,
-    maxVenueReferences,
-  );
+  // Rank the whole venue, then give both the renderer and reviewer one real
+  // camera view. Mixing different rooms in a single shot invites composites.
+  const venueReferenceIndexes = orderVenueReferenceIndexes(scene.id, venueBuffers, rankedIndexes).slice(0, 1);
   const venueRefs = venueReferenceIndexes.map((index) => venueBuffers[index]!);
   return {
     sceneVenueRef: venueRefs[0] ?? venueBuffers[0]!,
@@ -527,6 +524,8 @@ export interface GalleryGenerationContext {
    * order (1-4). Those scenes are not rendered again.
    */
   existingFrames?: Map<number, Buffer>;
+  /** Only a previously checked frame may guide the missing scenes' outfits. */
+  existingPassed?: Set<number>;
   existingUnjudged?: boolean;
   deadlineAt?: number;
   /** The venue reviews every gallery before the couple gets it (persisted as a delivery hold). */
@@ -537,7 +536,7 @@ export interface GalleryGenerationContext {
 export interface SceneOutcome {
   sceneId: string;
   displayOrder: number;
-  status: "rendered" | "reused" | "failed";
+  status: "rendered" | "reused" | "failed" | "skipped";
   judgeStatus?: FrameJudgeStatus;
   venueReferenceIndexes?: number[];
   attempts?: number;
@@ -654,25 +653,47 @@ export async function processGallerySession(
       };
     }, signal);
   };
-  // A fresh, strictly passed full-body view establishes wardrobe continuity.
-  // Wait outside the render semaphore, including on single-slot workers.
-  const wide = settings.direction ? scenes.findIndex((scene) => scene.id === "grand-venue") : -1;
-  const anchor = wide >= 0 ? render(wide) : null;
-  const settled = await Promise.allSettled(
-    scenes.map(async (_, index) => {
-      if (!anchor) return render(index);
-      const result = await anchor;
-      if (index === wide) return result;
-      return render(index, result.judgeStatus === "passed" ? polishedSlides[wide]! : undefined);
-    }),
-  );
-
+  // A rejected promise shared by all four scenes used to report four failures
+  // after only the wide shot ran. Track each actual outcome in display order.
+  const outcomes: SceneOutcome[] = scenes.map((scene, i) => ({
+    sceneId: scene.id, displayOrder: i + 1, status: "skipped",
+  }));
+  let wardrobe: Buffer | undefined;
+  const runScene = async (i: number) => {
+    try {
+      outcomes[i] = await render(i, wardrobe);
+    } catch (error) {
+      signal?.throwIfAborted();
+      outcomes[i] = { ...outcomes[i]!, status: "failed", error };
+    }
+  };
+  const pending: number[] = [];
+  for (let i = 0; i < scenes.length; i++) {
+    if (!existing.has(i + 1)) {
+      pending.push(i);
+      continue;
+    }
+    await runScene(i);
+    if (settings.direction && ctx.existingPassed?.has(i + 1)) wardrobe ??= polishedSlides[i]!;
+  }
+  // Start with the camera-facing portrait. A quality miss belongs only to
+  // that composition. Try the next view for wardrobe continuity without
+  // spending more than the normal per-scene budget. Stop on shared errors.
+  if (settings.direction && !wardrobe) {
+    while (pending.length) {
+      const index = pending.shift()!;
+      await runScene(index);
+      const outcome = outcomes[index]!;
+      if (outcome.status === "failed") {
+        if (outcome.error instanceof GalleryQualityError) continue;
+        pending.length = 0;
+      }
+      if (outcome.judgeStatus === "passed") wardrobe = polishedSlides[index]!;
+      break;
+    }
+  }
+  await Promise.all(pending.map(runScene));
   signal?.throwIfAborted();
-  const outcomes: SceneOutcome[] = settled.map((entry, i) =>
-    entry.status === "fulfilled"
-      ? entry.value
-      : { sceneId: scenes[i]!.id, displayOrder: i + 1, status: "failed", error: entry.reason },
-  );
   const failures = outcomes.filter((outcome) => outcome.status === "failed");
   if (failures.length > 0) {
     throw new GallerySceneFailureError(outcomes, primarySceneError(failures.map((f) => f.error)));

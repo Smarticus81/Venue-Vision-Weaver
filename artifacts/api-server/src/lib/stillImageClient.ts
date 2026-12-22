@@ -241,7 +241,7 @@ function buildReferenceManifest(params: {
 
   if (params.wardrobe) {
     labels.push(
-      `INPUT IMAGE ${labels.length + 1}: WARDROBE ONLY. This is a checked generated wide shot. Match each partner's exact attire, fabric, neckline, accessories, bouquet and hairstyle. Never copy facial features, body proportions, framing or venue geometry from this shot. Original photos govern identity, stature and location.`,
+      `INPUT IMAGE ${labels.length + 1}: WARDROBE ONLY. Match each partner's visible attire, fabric, neckline, accessories and bouquet in this checked photograph. Never copy facial features, body proportions, framing or venue geometry from this shot. Original photos govern identity, hair, stature and location.`,
     );
   }
   return {

@@ -110,8 +110,19 @@ The automated summary is a gate, not final approval. It reports:
 The harness renders scenes one after another and keeps its attempt log in the
 report. Live sessions use the same renderer with production plumbing around it:
 
-- Scenes render concurrently, bounded by a process-wide render semaphore
-  (`GALLERY_RENDER_CONCURRENCY`, default 4); sessions per worker are capped by
+- Each scene ranks all venue photos and uses a single camera view for
+  generation and review. Directed galleries start with the portrait. The
+  first strictly approved image guides outfits for the remaining scenes,
+  including on resume. Original uploads always determine identity and height.
+  A quality miss can move on to the next view. A shared provider block before
+  that first approval leaves unstarted views marked as skipped.
+- If a still gets an affirmative verdict but the same borderline score in
+  every dimension, the reviewer can inspect it once more at higher resolution
+  within the same three-call budget. All integrity checks must already have
+  passed. The second verdict must clear every target on its own. No partial
+  score merging or additional render is used for this review.
+- Parallel renders share a process-wide semaphore
+  (`GALLERY_RENDER_CONCURRENCY`, default 4). Sessions per worker are capped by
   `GALLERY_MAX_CONCURRENT` (default 2).
 - Every session ends ready or refunded within `SESSION_DEADLINE_MS` (default
   15 minutes): the deadline aborts in-flight provider calls and ffmpeg, marks the

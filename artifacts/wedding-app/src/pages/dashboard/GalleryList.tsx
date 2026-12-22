@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiErrorMessage, describeApiError } from "./errors";
 import {
   formatWeddingMonth,
+  galleryFailureNote,
   galleryStage,
   qualityNote,
   sessionFunnel,
@@ -354,9 +355,7 @@ function GalleryDetail({ session }: { session: SessionSummary }) {
           {failed ? (
             <p>
               <strong className="text-foreground">Why it failed: </strong>
-              {data?.failureDetail?.startsWith("[provider_billing]")
-                ? "The rendering service declined this request. Please contact support with the gallery number. Your photos don't need to change."
-                : data?.failureDetail || data?.errorMessage || "The gallery couldn't be completed."}{" "}
+              {galleryFailureNote(data?.failureDetail, data?.errorMessage)}{" "}
               Failed galleries cost no credits.
             </p>
           ) : null}

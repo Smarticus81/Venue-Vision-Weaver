@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   formatWeddingMonth,
+  galleryFailureNote,
   galleryStage,
   qualityNote,
   sessionFunnel,
@@ -19,6 +20,14 @@ const base = {
   sharedCount: 0,
   bookedAt: null,
 };
+
+test("gallery failures show saved progress without diagnostic scores or raw provider messages", () => {
+  const reason = galleryFailureNote("[quality] Closest attempt: face match 75%, venue match 75%. likeness 0.75 < floor 0.85 | scenes: 0 kept for retry, 4 failed");
+  assert.match(reason, /couple and venue/);
+  assert.doesNotMatch(reason, /floor|%|failed|saved|\[quality\]/);
+  assert.match(galleryFailureNote("[quality] hair or facial hair did not match | scenes: 3 kept for retry"), /hair.*saved 3 photos/);
+  assert.equal(galleryFailureNote("[storage] private path", "Try again."), "Try again.");
+});
 
 test("status vocabulary never leaks pipeline words", () => {
   assert.equal(stageLabel(galleryStage("pending")), "Queued");
