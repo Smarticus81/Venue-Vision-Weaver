@@ -918,3 +918,51 @@ test("a high-scoring invented venue does not displace a safe fallback", async ()
   assert.equal(result.judgeStatus,"below_target");
   assert.equal(result.qualityReport?.architectureConsistent,true);
 });
+
+test("a shared couple and venue inbox receives the finished gallery once", async () => {
+  const { deps, log } = deliveryDeps();
+  await deliverReadyGallery(readySession, { ...venue, ownerEmail: " PAT@EXAMPLE.COM " }, generation, deps);
+  assert.equal(log.couple.length, 1);
+  assert.equal(log.delivered, 0);
+  assert.equal(log.review, 0);
+});
+
+test("even with review off, a missing verdict sends only a private venue review", async () => {
+  const { deps, log } = deliveryDeps();
+  await deliverReadyGallery(readySession, venue, { ...generation, needsReview: true }, deps);
+  assert.equal(log.couple.length, 0);
+  assert.equal(log.review, 1);
+  assert.equal(log.delivered, 0);
+});
+
+test("hard billing failures stop the render loop and name both affected services", async () => {
+  const { ImageBillingError } = await import("./stillImageErrors.js");
+  const denied = new ImageBillingError(["OpenAI", "Gemini"], "gemini-3.1-flash-image");
+  const { deps, attempts } = stubDeps({ generateStill: async () => { throw denied; } });
+  await assert.rejects(renderGalleryFrameWithQuality(
+    { sessionId: 7, scene, style, sceneIndex: 0, coupleBuffers: [ref, ref], venueBuffers: [ref] }, deps,
+  ), ImageBillingError);
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0]?.errorClass, "provider_billing");
+  assert.match(failureDetailFor(denied), /OpenAI and Gemini/);
+});
+
+test("recovery is scoped to one venue, one session and a short time window", async () => {
+  const { recheckTarget } = await import("./galleryRecheck.js");
+  const now = 1800000000000;
+  assert.deepEqual(recheckTarget("3/42/1800000001000", now), { venueId: 3, sessionId: 42, expires: now + 1000 });
+  for (const value of ["3/*/1800000001000", "3/42/1800000000000", "3/42/1800010000000", "3/42", "0/42/1800000001000"]) {
+    assert.equal(recheckTarget(value, now), null);
+  }
+});
+
+test("an automatic release requires four complete passing verdicts and all quality thresholds", async () => {
+  const { passedRecheck } = await import("./galleryRecheck.js");
+  const firstThree = [goodReport, goodReport, goodReport];
+  assert.ok(passedRecheck([...firstThree, goodReport]));
+  assert.ok(!passedRecheck(firstThree));
+  assert.ok(!passedRecheck([...firstThree, { ...goodReport, heightConsistent: false }]));
+  assert.ok(!passedRecheck([...firstThree, { ...goodReport, pass: false }]));
+  assert.ok(!passedRecheck([...firstThree, { ...belowTargetReport, pass: true }]));
+  assert.ok(!passedRecheck(new Array(4)));
+});

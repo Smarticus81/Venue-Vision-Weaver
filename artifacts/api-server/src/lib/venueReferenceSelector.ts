@@ -1,4 +1,4 @@
-import { REVIEW_MODEL, readInteraction, reviewBody, sendReview } from "./geminiInteractions.js";
+import { REVIEW_MODEL, readInteraction, requestReview } from "./geminiInteractions.js";
 import sharp from "sharp";
 import type { WeddingScene } from "./scenePlan.js";
 import { logger } from "./logger.js";
@@ -149,14 +149,14 @@ export async function rankVenueReferencesForScene(
     });
 
     const timeout = AbortSignal.timeout(SELECTOR_TIMEOUT_MS);
-    const res = await sendReview(geminiApiBase(), VENUE_SELECTOR_MODEL, apiKey,
-      reviewBody(VENUE_SELECTOR_MODEL, parts), signal ? AbortSignal.any([timeout, signal]) : timeout);
+    const { res, model } = await requestReview(geminiApiBase(), VENUE_SELECTOR_MODEL, apiKey,
+      parts, signal ? AbortSignal.any([timeout, signal]) : timeout);
     const text = await res.text();
     if (!res.ok) {
       throw new Error(`venue selector failed (${res.status})`);
     }
 
-    const json: GeminiSelectorResponse = VENUE_SELECTOR_MODEL === REVIEW_MODEL
+    const json: GeminiSelectorResponse = model === REVIEW_MODEL
       ? { candidates: [{ content: { parts: [{ text: readInteraction(text, "text").output.text ?? "" }] } }] }
       : JSON.parse(text);
     if (json.error) {
@@ -166,7 +166,7 @@ export async function rankVenueReferencesForScene(
     const ranked = parseRankedIndexes(extractText(json), venueRefs.length - 1);
     if (ranked.length > 0) {
       logger.info(
-        { sceneId: scene.id, model: VENUE_SELECTOR_MODEL, ranked },
+        { sceneId: scene.id, model, ranked },
         "Ranked venue references for scene",
       );
       return ranked;

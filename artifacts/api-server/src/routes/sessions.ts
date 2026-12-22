@@ -36,6 +36,8 @@ import { recordGalleryEvent, hashClientIp } from "../lib/galleryEvents.js";
 import { recordFunnelEvent } from "../lib/funnelEvents.js";
 import {
   sendSessionCreatedNotification,
+  sameMailbox,
+  sendVenueGalleryCopy,
   sendGalleryToCouple,
   sendRecoveryEmail,
   sendOwnerCreditsExhausted,
@@ -1077,6 +1079,9 @@ router.post("/sessions/:id/send-email", async (req, res): Promise<void> => {
   }
   if (session.kind === "couple") {
     void recordGalleryEvent({ sessionId: session.id, venueId: session.venueId, eventType: "sent", source: "dashboard" });
+    if (!sameMailbox(venue.ownerEmail, recipient)) {
+      await sendVenueGalleryCopy(venue.ownerEmail, session, venue);
+    }
   }
   res.json({ sent: true });
 });

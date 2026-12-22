@@ -1,4 +1,4 @@
-import { REVIEW_MODEL, readInteraction, reviewBody, sendReview } from "./geminiInteractions.js";
+import { REVIEW_MODEL, readInteraction, requestReview, type Part } from "./geminiInteractions.js";
 import { heightGuide } from "./direction.js";
 import sharp from "sharp";
 import { z } from "zod";
@@ -401,7 +401,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-async function buildJudgeRequest(params: JudgeFrameParams): Promise<string> {
+async function buildJudgeRequest(params: JudgeFrameParams): Promise<Part[]> {
   const coupleRefs = params.coupleReferences.slice(0, MAX_COUPLE_JUDGE_REFERENCES);
   const samples = params.motionFrames ?? [];
   if (samples.length > 8) throw new Error("Too many motion samples");
@@ -492,17 +492,19 @@ async function buildJudgeRequest(params: JudgeFrameParams): Promise<string> {
       { inlineData: { mimeType: "image/jpeg", data: wardrobe.toString("base64") } },
     );
   }
-  return reviewBody(QUALITY_MODEL, parts);
+  return parts;
 }
 
 /** One judge call. Throws GalleryJudgeUnavailableError (retryable or not) or JudgeFormatError. */
-async function callJudgeOnce(apiKey: string, body: string, signal?: AbortSignal): Promise<GalleryQualityReport> {
+async function callJudgeOnce(apiKey: string, parts: Part[], signal?: AbortSignal): Promise<GalleryQualityReport> {
   const timeout = AbortSignal.timeout(judgeTimeoutMs());
   const combined = signal ? AbortSignal.any([timeout, signal]) : timeout;
   let res: Response;
+  let model: string;
   let text: string;
   try {
-    res = await sendReview(geminiApiBase(), QUALITY_MODEL, apiKey, body, combined);
+    ({ res, model } = await requestReview(geminiApiBase(), QUALITY_MODEL, apiKey, parts, combined));
+    if (model !== QUALITY_MODEL) logger.warn({ model, primary: QUALITY_MODEL }, "Switched quality model after 404");
     text = await res.text();
   } catch (err) {
     if (signal?.aborted) throw err;
@@ -522,7 +524,7 @@ async function callJudgeOnce(apiKey: string, body: string, signal?: AbortSignal)
   }
   let json: GeminiQualityResponse;
   try {
-    if (QUALITY_MODEL === REVIEW_MODEL) {
+    if (model === REVIEW_MODEL) {
       json = { candidates: [{ content: { parts: [{ text: readInteraction(text, "text").output.text ?? "" }] } }] };
     } else {
       json = JSON.parse(text) as GeminiQualityResponse;
@@ -556,13 +558,13 @@ export async function judgeGalleryFrame(
       false,
     );
   }
-  const body = await buildJudgeRequest(params);
+  const parts = await buildJudgeRequest(params);
   const delays = options.retryDelaysMs ?? DEFAULT_JUDGE_RETRY_DELAYS_MS;
   let lastErr: unknown = null;
   for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
     params.signal?.throwIfAborted();
     try {
-      return await callJudgeOnce(apiKey, body, params.signal);
+      return await callJudgeOnce(apiKey, parts, params.signal);
     } catch (err) {
       if (params.signal?.aborted) throw err;
       lastErr = err;
@@ -603,7 +605,7 @@ export async function assertGalleryFrameQuality(
     {
       sessionId: params.sessionId,
       sceneId: params.scene.id,
-      model: QUALITY_MODEL,
+      configuredModel: QUALITY_MODEL,
       report,
       thresholds: {
         likeness: MIN_LIKENESS_SCORE,

@@ -298,15 +298,16 @@ export async function sendSessionCreatedNotification(
 
 export async function sendGalleryReadyNotification(
   ownerEmail: string | null | undefined,
-  session: { id: number; coupleName?: string | null; shareToken?: string | null },
+  session: { id: number; coupleName?: string | null; deliveryHoldReason?: string | null },
   venue: { name: string },
 ): Promise<void> {
   if (!ownerEmail) return;
   const couple = session.coupleName ?? "A couple";
-  const url = shareUrlForToken(session.shareToken);
-  const body = `<p>The gallery for <strong>${escapeHtml(couple)}</strong> at <strong>${escapeHtml(venue.name)}</strong> is ready.</p>
+  const url = `${getAppBaseUrl()}/dashboard/review/${session.id}`;
+  const body = `<p>The gallery for <strong>${escapeHtml(couple)}</strong> at <strong>${escapeHtml(venue.name)}</strong> needs your review.</p>
+    ${session.deliveryHoldReason === "unjudged_frames" ? "<p>The automatic check couldn't finish. Please check both faces, the couple's proportions and the venue in each photo.</p>" : ""}
     ${ctaButton(url, "Review the gallery")}
-    <p style="margin:20px 0 0;">Check the likeness, then send it to the couple from your dashboard.</p>`;
+    <p style="margin:20px 0 0;">Sign in with your venue account to view the photos and video. You choose when to send them.</p>`;
   await sendEmail(
     ownerEmail,
     `Gallery ready to review – ${venue.name}`,
@@ -319,6 +320,24 @@ export interface GalleryEmailOptions {
   venueName?: string | null;
   /** Secondary "check your date" link under the gallery button; omitted when absent. */
   bookingCta?: { label: string; href: string } | null;
+}
+
+export function sameMailbox(owner: string, recipient: string): boolean {
+  return owner.trim().toLowerCase() === recipient.trim().toLowerCase();
+}
+
+/** Give staff direct access without recording an owner preview as a couple view. */
+export async function sendVenueGalleryCopy(
+  ownerEmail: string,
+  session: { id: number; coupleName?: string | null },
+  venue: { name: string },
+): Promise<void> {
+  const name = escapeHtml(session.coupleName?.trim() || "the couple");
+  const body = `<p>The photos and video for <strong>${name}</strong> at <strong>${escapeHtml(venue.name)}</strong> were sent to the couple.</p>
+    ${ctaButton(`${getAppBaseUrl()}/dashboard/review/${session.id}`, "Open the gallery")}
+    <p>Use your venue account to view the gallery privately.</p>`;
+  const result = await sendEmail(ownerEmail, `Gallery sent – ${venue.name}`, emailLayout("Your gallery copy", body));
+  if (!result.sent) logger.warn({ sessionId: session.id }, "Venue gallery copy could not be sent");
 }
 
 export async function sendGalleryToCouple(

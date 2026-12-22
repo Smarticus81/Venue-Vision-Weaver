@@ -108,6 +108,11 @@ const server = app.listen(port, (err) => {
   sweepInterval.unref();
   timers.push(sweepInterval);
   startSessionWorker();
+  const recheck = process.env.GALLERY_RECHECK_ONCE;
+  if (recheck) {
+    void import("./lib/galleryRecheck.js").then(m => m.recheckHeldGallery(recheck))
+      .catch(err => logger.error({ err }, "Saved gallery recheck failed"));
+  }
   startPhotoRetentionSweep();
   startControlPlaneWorker();
 });

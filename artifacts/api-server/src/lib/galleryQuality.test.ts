@@ -239,3 +239,26 @@ test("physical and temporal errors are hard failures even when every score is hi
     assert.throws(() => parseJudgeReport(JSON.stringify({ ...passingReport, [key]: undefined })), JudgeFormatError);
   }
 });
+
+test("a retired review model falls back to Pro on the same photos and still requires a full verdict", async () => {
+  const originalFetch = globalThis.fetch;
+  process.env.GOOGLE_AI_API_KEY = "judge-key";
+  process.env.GEMINI_API_BASE_URL = "https://mock-gemini.invalid/v1beta";
+  let calls = 0;
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    if (calls === 1) return new Response("model not found", { status: 404 });
+    assert.match(String(url), /gemini-3\.1-pro-preview:generateContent$/);
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.contents[0].parts.filter((p: {inlineData?: unknown}) => p.inlineData).length, 3);
+    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(passingReport) }] } }] });
+  };
+  try {
+    const ref = { buffer: await tinyJpeg({ r: 100, g: 90, b: 80 }), mimeType: "image/jpeg" };
+    const report = await judgeGalleryFrame({ sessionId: 7, scene, generated: ref, coupleReferences: [ref], venueReferences: [ref] }, { retryDelaysMs: [0,0] });
+    assert.equal(report.pass, true);
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -26,6 +26,8 @@ import {
 import { hasCompletePublicGalleryAssets, persistedDeliveryHold } from "./sessionVisibility.js";
 import { logger } from "./logger.js";
 import {
+  ImageBillingError,
+  type ImageProvider,
   StillImageBlockedError,
   StillImageRequestError,
   isAbortOrTimeoutError,
@@ -146,6 +148,7 @@ async function selectVenueReferences(
 /** render_attempts outcome + error class for a failed render call. */
 export function classifyRenderFailure(err: unknown): { outcome: RenderAttemptOutcome; errorClass: string } {
   if (err instanceof StillImageBlockedError) return { outcome: "blocked", errorClass: "blocked" };
+  if (err instanceof ImageBillingError) return { outcome: "error", errorClass: "provider_billing" };
   if (err instanceof StillImageRequestError) {
     if (err.timedOut) return { outcome: "timeout", errorClass: "timeout" };
     return {
@@ -175,6 +178,7 @@ export async function renderGalleryFrameWithQuality(
     scene: WeddingScene;
     style: GalleryStyle;
     sceneIndex: number;
+    billingDenied?: Map<ImageProvider, string>;
     settings?: PortraitSettings;
     wardrobe?: Buffer;
     coupleBuffers: ImageRef[];
@@ -192,6 +196,7 @@ export async function renderGalleryFrameWithQuality(
   );
   const coupleRefs = coupleBuffers.slice(0, MAX_COUPLE_REFERENCES);
   const maxAttempts = frameAttempts();
+  const billingDenied = ctx.billingDenied ?? new Map<ImageProvider, string>();
   const basePrompt = buildSceneKontextPrompt(scene, style, ctx.settings);
 
   let lastErr: unknown = null;
@@ -212,6 +217,7 @@ export async function renderGalleryFrameWithQuality(
     let generated: GeneratedStillResult;
     try {
       generated = await deps.generateStill({
+        billingDenied,
         prompt: retryGuidance ? `${basePrompt}\n\n${retryGuidance}` : basePrompt,
         wardrobe: ctx.wardrobe,
         coupleReference: coupleRefs[0]!,
@@ -250,6 +256,7 @@ export async function renderGalleryFrameWithQuality(
       );
       if (err instanceof StillImageBlockedError) throw err;
       lastErr = err;
+      if (err instanceof ImageBillingError) break;
       continue;
     }
 
@@ -598,6 +605,7 @@ export async function processGallerySession(
     heightDifferenceCm: session.heightDifferenceCm,
   };
   const scenes = planGalleryScenes(!!settings.direction);
+  const billingDenied = new Map<ImageProvider, string>();
   const existing = ctx.existingFrames ?? new Map<number, Buffer>();
   const polishedSlides: Array<Buffer | null> = scenes.map(() => null);
 
@@ -615,7 +623,7 @@ export async function processGallerySession(
         "Rendering gallery still",
       );
       const result = await renderGalleryFrameWithQuality(
-        { sessionId, scene, style, sceneIndex: i, coupleBuffers, venueBuffers, settings, wardrobe, signal },
+        { sessionId, scene, style, sceneIndex: i, coupleBuffers, venueBuffers, settings, wardrobe, billingDenied, signal },
         deps,
       );
       signal?.throwIfAborted();

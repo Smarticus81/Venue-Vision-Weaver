@@ -193,13 +193,15 @@ function HeldView({ session }: { session: SessionDetailResponse }) {
   return (
     <CoupleChrome venue={venue}>
       <section className="cp-message" role="status" data-testid="held-screen">
-        <p className="eyebrow">Almost there</p>
-        <h1>Your gallery is made.</h1>
+        <p className="eyebrow">Venue review</p>
+        <h1>Your gallery is awaiting review.</h1>
         <p>
-          {venueName} takes a quick look before it goes out
-          {session.hasCoupleEmail ? ", then it is emailed to you" : ""}. Keep this link: the gallery appears here as soon
-          as it is sent.
+          {venueName} will check your photos and video before sharing them. Keep this link.
+          {session.hasCoupleEmail ? " You'll also get an email when your gallery is ready." : ""}
         </p>
+        <Link href={`/dashboard/review/${session.id}`} className="cp-message__link" data-testid="venue-review-link">
+          Venue staff · Sign in to review
+        </Link>
       </section>
     </CoupleChrome>
   );

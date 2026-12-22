@@ -48,6 +48,24 @@ export class StillImageRequestError extends Error {
   }
 }
 
+/** Switching models on the same credential cannot resolve a billing refusal. */
+export function isProviderBillingFailure(status: number, body: string): boolean {
+  if (status === 402) return true;
+  if (![400, 403, 429].includes(status)) return false;
+  // Google also uses RESOURCE_EXHAUSTED for per-minute rate limits.
+  return /credit_balance_exhausted|insufficient[_ ](?:quota|credits?)|billing[_ ]hard[_ ]limit|no credits remaining|prepayment credits are depleted|exhausted balance|top up your balance/i.test(body);
+}
+
+export type ImageProvider = "OpenAI" | "Gemini";
+
+/** Only raised when every usable provider refused billing for this frame. */
+export class ImageBillingError extends Error {
+  constructor(readonly providers: ImageProvider[], readonly model: string) {
+    super(`Billing refused by ${providers.join(" and ")}. Check the billing account linked to each production key.`);
+    this.name = "ImageBillingError";
+  }
+}
+
 /** True for the DOMException/Error a fetch rejects with when its AbortSignal fires. */
 export function isAbortOrTimeoutError(err: unknown): boolean {
   const name = (err as { name?: unknown } | null)?.name;

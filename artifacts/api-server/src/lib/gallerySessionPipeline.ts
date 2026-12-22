@@ -26,7 +26,8 @@ import {
 } from "./venueMediaCoverage.js";
 import { GalleryStorageError } from "./stillImageErrors.js";
 import {
-  sendControlPlaneEmail,
+  sameMailbox,
+  sendVenueGalleryCopy,
   sendGalleryReadyNotification,
   sendGalleryToCouple,
   type EmailSendResult,
@@ -35,7 +36,6 @@ import {
 import { recordGalleryEvent, type GalleryEventInput } from "./galleryEvents.js";
 import { recordFunnelEvent, type FunnelEventInput } from "./funnelEvents.js";
 import { bookingCtaFor } from "./venueResponse.js";
-import { absoluteUrl } from "./appUrl.js";
 
 const MAX_VENUE_REFERENCES_FOR_GALLERY = 11;
 const MAX_COUPLE_REFERENCES = 3;
@@ -104,7 +104,7 @@ async function uploadBufferToStorage(buffer: Buffer, contentType: string): Promi
  * a transient bucket outage must not read as "the couple uploaded too few
  * photos".
  */
-async function fetchObjectAsBuffer(objectKey: string): Promise<Buffer> {
+export async function fetchObjectAsBuffer(objectKey: string): Promise<Buffer> {
   try {
     const file = await storage().getObjectEntityFile(objectKey);
     const [content] = await withTimeout(
@@ -346,14 +346,19 @@ export async function deliverReadyGallery(
       });
       if (sent.sent) {
         delivered = true;
-        await deps.recordGalleryEvent({
+        const event = deps.recordGalleryEvent({
           sessionId: session.id,
           venueId: session.venueId,
           eventType: "sent",
           source: "system",
           meta: { auto: true },
         });
-        await deps.notifyOwnerDelivered(venue.ownerEmail, session, venue);
+        await Promise.all([
+          event,
+          sameMailbox(venue.ownerEmail, session.coupleEmail)
+            ? undefined
+            : deps.notifyOwnerDelivered(venue.ownerEmail, session, venue),
+        ]);
       } else {
         logger.warn({ sessionId: session.id, reason: sent.reason }, "Automatic gallery email not sent; owner will send it");
         holdReason = "email_not_sent";
@@ -389,13 +394,7 @@ export const defaultDeliveryDeps: DeliveryDeps = {
   sendGalleryToCouple: (coupleEmail, session, venue, options) =>
     sendGalleryToCouple(coupleEmail, session, venue, options),
   notifyOwnerToReview: (ownerEmail, session, venue) => sendGalleryReadyNotification(ownerEmail, session, venue),
-  async notifyOwnerDelivered(ownerEmail, session, venue) {
-    const couple = session.coupleName?.trim() || "A couple";
-    await sendControlPlaneEmail(ownerEmail, `Gallery sent – ${venue.name}`, [
-      `The gallery for ${couple} at ${venue.name} is ready and was emailed to them with a link to check their date with you.`,
-      `See it, and when they open it, on your dashboard: ${absoluteUrl(`/dashboard/${venue.slug}`)}`,
-    ]);
-  },
+  notifyOwnerDelivered: sendVenueGalleryCopy,
   recordGalleryEvent,
   recordFunnelEvent,
 };
@@ -448,6 +447,46 @@ async function loadExistingFrames(sessionId: number) {
   return { existingFrames: frames, existingUnjudged };
 }
 
+export async function loadGalleryReferences(session: CoupleSession) {
+  const { id: sessionId } = session;
+  const venueMedia = await db
+    .select()
+    .from(venueMediaTable)
+    .where(eq(venueMediaTable.venueId, session.venueId))
+    .orderBy(venueMediaTable.displayOrder, venueMediaTable.id);
+
+  // Prompt and judge roles are positional (photo 1 together, 2 partner A,
+  // 3 partner B), so read the couple photos in upload order.
+  const coupleMedia = await db
+    .select()
+    .from(coupleMediaTable)
+    .where(eq(coupleMediaTable.sessionId, sessionId))
+    .orderBy(asc(coupleMediaTable.id));
+
+  logger.info(
+    { sessionId, count: coupleMedia.length, venuePhotos: venueMedia.length },
+    "Fetching couple and venue photos",
+  );
+
+  const coupleBuffers = await Promise.all(
+    coupleMedia.slice(0, MAX_COUPLE_REFERENCES).map(async (media) => ({
+      buffer: await fetchObjectAsBuffer(media.objectKey),
+      mimeType: guessMimeType(media.objectKey),
+    })),
+  );
+
+  const venueBuffers = await Promise.all(
+    selectVenueMediaForGeneration(venueMedia).map(async (media) => ({
+      buffer: await fetchObjectAsBuffer(media.objectKey),
+      mimeType: guessMimeType(media.objectKey),
+      coverage: (isVenueMediaCoverage(media.coverage) ? media.coverage : null) as VenueMediaCoverage | null,
+    })),
+  );
+
+  await assertReferenceImagesValid(coupleBuffers, venueBuffers);
+  return { coupleBuffers, venueBuffers };
+}
+
 export interface ProcessSessionOptions {
   deadlineAt?: number;
   /** Aborted by the worker when SESSION_DEADLINE_MS passes. */
@@ -482,41 +521,7 @@ export async function processSession(sessionId: number, options: ProcessSessionO
     const [venue] = await db.select().from(venuesTable).where(eq(venuesTable.id, session.venueId));
     if (!venue) throw new Error(`Venue ${session.venueId} not found for session ${sessionId}`);
 
-    const venueMedia = await db
-      .select()
-      .from(venueMediaTable)
-      .where(eq(venueMediaTable.venueId, session.venueId))
-      .orderBy(venueMediaTable.displayOrder, venueMediaTable.id);
-
-    // Prompt and judge roles are positional (photo 1 together, 2 partner A,
-    // 3 partner B), so read the couple photos in upload order.
-    const coupleMedia = await db
-      .select()
-      .from(coupleMediaTable)
-      .where(eq(coupleMediaTable.sessionId, sessionId))
-      .orderBy(asc(coupleMediaTable.id));
-
-    logger.info(
-      { sessionId, count: coupleMedia.length, venuePhotos: venueMedia.length },
-      "Fetching couple and venue photos",
-    );
-
-    const coupleBuffers = await Promise.all(
-      coupleMedia.slice(0, MAX_COUPLE_REFERENCES).map(async (media) => ({
-        buffer: await fetchObjectAsBuffer(media.objectKey),
-        mimeType: guessMimeType(media.objectKey),
-      })),
-    );
-
-    const venueBuffers = await Promise.all(
-      selectVenueMediaForGeneration(venueMedia).map(async (media) => ({
-        buffer: await fetchObjectAsBuffer(media.objectKey),
-        mimeType: guessMimeType(media.objectKey),
-        coverage: (isVenueMediaCoverage(media.coverage) ? media.coverage : null) as VenueMediaCoverage | null,
-      })),
-    );
-
-    await assertReferenceImagesValid(coupleBuffers, venueBuffers);
+    const { coupleBuffers, venueBuffers } = await loadGalleryReferences(session);
     signal?.throwIfAborted();
 
     const { existingFrames, existingUnjudged } = await loadExistingFrames(sessionId);

@@ -7,7 +7,7 @@ export const IMAGE_MODEL = "gemini-nano-banana-3";
 export const REVIEW_MODEL = "gemini-helium";
 export const VIDEO_MODEL = "gemini-omni-1.2-flash";
 
-type Part = { text?: string; inlineData?: { mimeType: string; data: string } };
+export type Part = { text?: string; inlineData?: { mimeType: string; data: string } };
 type Output = { type: string; mime_type?: string; data?: string; text?: string };
 type Interaction = {
   status?: string;
@@ -65,7 +65,18 @@ export function reviewBody(model: string, parts: Part[]): string {
       });
 }
 
-export function sendReview(base: string, model: string, apiKey: string, body: string, signal: AbortSignal) {
+/** Keep the same images, prompt and deadlines if a configured review model is retired. */
+export async function requestReview(base: string, primary: string, apiKey: string, parts: Part[], signal: AbortSignal) {
+  const fallback = "gemini-3.1-pro-preview";
+  const request = (model: string) => sendReview(base, model, apiKey, reviewBody(model, parts), signal);
+  const res = await request(primary);
+  if (res.status !== 404 || primary === fallback) return { res, model: primary };
+  await res.body?.cancel();
+  signal.throwIfAborted();
+  return { res: await request(fallback), model: fallback };
+}
+
+function sendReview(base: string, model: string, apiKey: string, body: string, signal: AbortSignal) {
   return model === REVIEW_MODEL
     ? fetch(`${base}/interactions`, interactionOptions(apiKey, signal, body))
     : fetch(`${base}/models/${model}:generateContent`, {

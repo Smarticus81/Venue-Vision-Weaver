@@ -16,11 +16,14 @@ import {
 import { ReferenceImageError } from "./referenceImageQuality.js";
 import {
   GalleryStorageError,
+  ImageBillingError,
+  type ImageProvider,
   SessionDeadlineError,
   StillImageBlockedError,
   StillImageRequestError,
   isAbortOrTimeoutError,
   isModelAvailabilityFailure,
+  isProviderBillingFailure,
   tagErrorWithModel,
 } from "./stillImageErrors.js";
 import {
@@ -650,6 +653,7 @@ export async function generateCinematicStillWithMetadata(params: {
   wardrobe?: Buffer;
   venueReferences?: { buffer: Buffer; mimeType: string; coverage?: VenueMediaCoverage | null }[];
   aspectRatio: StillAspectRatio;
+  billingDenied?: Map<ImageProvider, string>;
   signal?: AbortSignal;
 }): Promise<GeneratedStillResult> {
   const googleKey = geminiApiKey();
@@ -710,11 +714,17 @@ export async function generateCinematicStillWithMetadata(params: {
   const models = configuredImageModels();
   const primaryModel = models[0] ?? DEFAULT_IMAGE_MODELS[0]!;
   const fallbackFrom: { model: string; reason: string }[] = [];
+  const billingDenied = params.billingDenied ?? new Map<ImageProvider, string>();
   let lastError: unknown = null;
 
   for (const [index, model] of models.entries()) {
     signal?.throwIfAborted();
     const hasNext = index < models.length - 1;
+    const provider: ImageProvider = isOpenAiImageModel(model) ? "OpenAI" : "Gemini";
+    if (billingDenied.has(provider)) {
+      fallbackFrom.push({ model, reason: "provider_billing" });
+      continue;
+    }
     const manifest = buildReferenceManifest({
       model,
       prompt,
@@ -731,13 +741,10 @@ export async function generateCinematicStillWithMetadata(params: {
           ? `OPENAI_API_KEY is required for OpenAI image model ${model}.`
           : `GOOGLE_AI_API_KEY (or GEMINI_API_KEY) is required for Gemini image model ${model}.`,
       );
-      lastError = tagErrorWithModel(error, model);
-      if (hasNext) {
-        logger.warn({ model }, "Skipping image model: its API key is not configured");
-        fallbackFrom.push({ model, reason: "api_key_missing" });
-        continue;
-      }
-      throw lastError;
+      if (!lastError && !billingDenied.size) lastError = tagErrorWithModel(error, model);
+      logger.warn({ model }, "Skipping image model: its API key is not configured");
+      fallbackFrom.push({ model, reason: "api_key_missing" });
+      continue;
     }
 
     try {
@@ -814,6 +821,12 @@ export async function generateCinematicStillWithMetadata(params: {
     } catch (err) {
       tagErrorWithModel(err, model);
       if (signal?.aborted) throw err;
+      if (err instanceof StillImageRequestError && isProviderBillingFailure(err.status, err.body)) {
+        billingDenied.set(provider, model);
+        fallbackFrom.push({ model, reason: "provider_billing" });
+        logger.warn({ provider, model, status: err.status }, "Billing refused for image provider");
+        continue;
+      }
       lastError = err;
       if (err instanceof StillImageRequestError && err.retryWithFallbackModel && hasNext) {
         logger.warn(
@@ -830,6 +843,10 @@ export async function generateCinematicStillWithMetadata(params: {
     }
   }
 
+  // Preserve a transient failure on another key so the outer frame loop can retry it.
+  if (billingDenied.size && !(lastError instanceof StillImageRequestError)) {
+    throw new ImageBillingError([...billingDenied.keys()], [...billingDenied.values()].at(-1)!);
+  }
   throw lastError instanceof Error ? lastError : new Error("Image model request failed.");
 }
 
@@ -915,6 +932,9 @@ function withDetail(category: GalleryFailureCategory, coupleMessage: string, err
 
 /** Classify a pipeline failure into couple-safe copy plus owner-facing detail. */
 export function describeGalleryFailure(err: unknown): GalleryFailure {
+  if (err instanceof ImageBillingError) {
+    return withDetail("provider_billing", "We couldn't process your gallery right now. Please keep this link and contact the venue. You don't need to change your photos.", err);
+  }
   if (err instanceof SessionDeadlineError) {
     return withDetail("timeout", COUPLE_MESSAGES.timeout, err);
   }
@@ -960,19 +980,11 @@ export function describeGalleryFailure(err: unknown): GalleryFailure {
   if (/OPENAI_API_KEY|GOOGLE_AI_API_KEY|GEMINI_API_KEY|API key is required/i.test(message)) {
     return withDetail("configuration", COUPLE_MESSAGES.temporary, err, "Image generation is not configured on this server.");
   }
-  // 429 first: a Gemini RESOURCE_EXHAUSTED rate limit is not an empty account.
-  if (e?.status === 429 || /\(429\)|rate[_ ]?limit/i.test(message)) {
-    const quota = /insufficient[_ ]?quota|billing|exhausted balance|top up/i.test(message);
-    return quota
-      ? withDetail("provider_billing", COUPLE_MESSAGES.temporary, err, `The ${provider} account is out of credit or quota; top it up.`)
-      : withDetail("provider_rate_limit", COUPLE_MESSAGES.temporary, err, `The ${provider} API is rate limiting renders.`);
+  if (isProviderBillingFailure(e?.status ?? 429, message)) {
+    return withDetail("provider_billing", COUPLE_MESSAGES.temporary, new Error(`Check the billing account linked to the ${provider} production key.`));
   }
-  if (
-    e?.status === 402 ||
-    /exhausted balance|user is locked|top up your balance|insufficient[_ ]?quota|insufficient[_ ]?credit|billing[_ ]?hard[_ ]?limit/i.test(message) ||
-    (/RESOURCE_EXHAUSTED/.test(message) && /quota|billing/i.test(message))
-  ) {
-    return withDetail("provider_billing", COUPLE_MESSAGES.temporary, err, `The ${provider} account is out of credit; an admin needs to top it up.`);
+  if (e?.status === 429 || /\(429\)|rate[_ ]?limit/i.test(message)) {
+    return withDetail("provider_rate_limit", COUPLE_MESSAGES.temporary, err, `The ${provider} API is rate limiting renders.`);
   }
   if (e?.status === 401 || e?.status === 403 || /invalid[_ ]?api[_ ]?key|\(401\)|\(403\)|PERMISSION_DENIED/i.test(message)) {
     return withDetail("provider_auth", COUPLE_MESSAGES.temporary, err, `The ${provider} API rejected the credentials; fix the API key.`);

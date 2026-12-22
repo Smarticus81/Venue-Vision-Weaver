@@ -256,9 +256,9 @@ function GalleryRow({
       </div>
 
       <div className="gallery-actions">
-        {session.shareToken && stage === "ready" ? (
+        {stage === "ready" ? (
           <Button asChild variant="outline" size="sm">
-            <a href={`/v/${session.shareToken}`} target="_blank" rel="noopener noreferrer" data-testid={`view-gallery-${session.id}`}>
+            <a href={`/dashboard/review/${session.id}`} target="_blank" rel="noopener noreferrer" data-testid={`view-gallery-${session.id}`}>
               <Eye className="h-4 w-4" /> Preview
             </a>
           </Button>
@@ -354,8 +354,10 @@ function GalleryDetail({ session }: { session: SessionSummary }) {
           {failed ? (
             <p>
               <strong className="text-foreground">Why it failed: </strong>
-              {data?.failureDetail || data?.errorMessage || "The renderer gave up after its retries."} Failed galleries
-              cost no credits. Try again with clearer photos of both faces.
+              {data?.failureDetail?.startsWith("[provider_billing]")
+                ? "The rendering service declined this request. Please contact support with the gallery number. Your photos don't need to change."
+                : data?.failureDetail || data?.errorMessage || "The gallery couldn't be completed."}{" "}
+              Failed galleries cost no credits.
             </p>
           ) : null}
           {quality ? (

@@ -354,3 +354,32 @@ test("configuredImageModelsFromEnv reads the provider-neutral chain with legacy 
   ]);
   assert.deepEqual(configuredImageModelsFromEnv({ IMAGE_MODELS: " a , b " }), ["a", "b"]);
 });
+
+test("billing denial skips sibling models, tries the other provider and remembers the refusal for this gallery", async () => {
+  const still = await renderedStill(1536, 1536);
+  const billingDenied = new Map<"OpenAI" | "Gemini", string>();
+  const ref = await reference();
+  const args = { prompt: "scene", coupleReference: ref, venueReference: ref, aspectRatio: "1:1" as const, billingDenied };
+  const calls: string[] = [];
+  let funded = true;
+  await withEnv({
+    OPENAI_API_KEY: "mock", GOOGLE_AI_API_KEY: "mock",
+    IMAGE_MODELS: "gpt-image-2.6-sunburst,gpt-image-2.6-flare,gemini-3.1-flash-image,gemini-3-pro-image",
+  }, () => withFetch(async (input) => {
+    if (String(input).includes("openai")) {
+      calls.push("openai");
+      return Response.json({ error: { code: "credit_balance_exhausted" } }, { status: 429 });
+    }
+    calls.push("gemini");
+    if (!funded) return new Response("payment required", { status: 402 });
+    return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/jpeg", data: still.toString("base64") } }] } }] });
+  }, async () => {
+    const first = await generateCinematicStillWithMetadata(args);
+    assert.equal(first.model, "gemini-3.1-flash-image");
+    await generateCinematicStillWithMetadata(args);
+    assert.deepEqual(calls, ["openai","gemini","gemini"]);
+    funded = false;
+    await assert.rejects(generateCinematicStillWithMetadata(args), /OpenAI and Gemini/);
+    assert.deepEqual(calls, ["openai","gemini","gemini","gemini"]);
+  }));
+});

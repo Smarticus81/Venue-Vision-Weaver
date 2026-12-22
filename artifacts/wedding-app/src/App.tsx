@@ -58,6 +58,7 @@ const PrivacyPage = lazyRoute(() => import("@/pages/PrivacyPage"));
 const ClaimPage = lazyRoute(() => import("@/pages/ClaimPage"));
 const CreateVenuePage = lazyRoute(() => import("@/pages/CreateVenuePage"));
 const VenueOwnerPage = lazyRoute(() => import("@/pages/VenueOwnerPage"));
+const GalleryReviewPage = lazyRoute(() => import("@/pages/GalleryReviewPage"));
 const CouplePage = lazyRoute(() => import("@/pages/CouplePage"));
 const GallerySharePage = lazyRoute(() => import("@/pages/GallerySharePage"));
 const FindMyGalleryPage = lazyRoute(() => import("@/pages/FindMyGalleryPage"));
@@ -115,6 +116,7 @@ function LazyRoutes() {
 
         {/* Owner profile/dashboard */}
         <Route path="/dashboard">{() => <VenueOwnerPage />}</Route>
+        <Route path="/dashboard/review/:id">{() => <GalleryReviewPage />}</Route>
         <Route path="/dashboard/tour/:slug">{() => <TourDayPage />}</Route>
         <Route path="/dashboard/:slug">
           {(params) => <Redirect to={dashboardPathForVenue(params.slug)} />}
