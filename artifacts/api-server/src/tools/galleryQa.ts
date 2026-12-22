@@ -86,8 +86,8 @@ dotenv.config({ path: path.join(repoRoot, ".env") });
 dotenv.config({ path: path.join(repoRoot, ".env.local"), override: true });
 
 const QA_THRESHOLDS = {
-  likeness: Number(process.env.GALLERY_MIN_LIKENESS_SCORE ?? "0.82"),
-  partner: Number(process.env.GALLERY_MIN_PARTNER_LIKENESS_SCORE ?? "0.78"),
+  likeness: Number(process.env.GALLERY_MIN_LIKENESS_SCORE ?? "0.85"),
+  partner: Number(process.env.GALLERY_MIN_PARTNER_LIKENESS_SCORE ?? "0.85"),
   venue: Number(process.env.GALLERY_MIN_VENUE_SCORE ?? "0.8"),
   composition: Number(process.env.GALLERY_MIN_COMPOSITION_SCORE ?? "0.74"),
 };
@@ -357,6 +357,7 @@ function qualitySummary(report: unknown): string {
     `Likeness: ${scoreCell(q.likenessScore)}`,
     `Partner 1: ${scoreCell(q.partnerOneLikenessScore)}`,
     `Partner 2: ${scoreCell(q.partnerTwoLikenessScore)}`,
+    `Hair and facial hair ${q.partnerOneHairConsistent === true && q.partnerTwoHairConsistent === true ? "match" : "need review"}`,
     `Relative height ${q.heightConsistent === true ? "matches" : "needs review"}`,
     `Anatomy and wardrobe ${q.anatomyConsistent === true ? "match" : "need review"}`,
     `Architecture ${q.architectureConsistent === true ? "matches" : "needs review"}`,
@@ -578,6 +579,8 @@ async function main(): Promise<void> {
   const style = findGalleryStyle(options.styleId);
   if (!style) throw new Error("Choose a valid gallery style");
   const sessionId = Date.now();
+  const [primary = "gemini-nano-banana-3", ...fallbacks] = configuredImageModels();
+  const openAiPrimary = primary.startsWith("gpt-image-");
 
   const [coupleRefs, rawVenueRefs] = await Promise.all([
     loadImageRefs(options.coupleDir),
@@ -618,10 +621,10 @@ async function main(): Promise<void> {
     style: { id: style.id, name: style.name },
     direction: options.settings.direction,
     models: {
-      image: configuredImageModels()[0] ?? "gpt-image-2.6-sunburst",
-      imageFallbacks: configuredImageModels().slice(1),
-      imageSize: process.env.OPENAI_IMAGE_SIZE ?? "per-scene",
-      imageQuality: process.env.OPENAI_IMAGE_QUALITY ?? "high",
+      image: primary,
+      imageFallbacks: fallbacks,
+      imageSize: openAiPrimary ? process.env.OPENAI_IMAGE_SIZE ?? "per-scene" : process.env.GEMINI_IMAGE_SIZE ?? "2K",
+      imageQuality: openAiPrimary ? process.env.OPENAI_IMAGE_QUALITY ?? "high" : "native",
       quality: process.env.GEMINI_QUALITY_MODEL ?? "gemini-helium",
       qualityGate: process.env.GALLERY_QUALITY_GATE === "off" ? "off" : "on",
     },

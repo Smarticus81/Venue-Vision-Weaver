@@ -27,6 +27,10 @@ const passingReport = {
   partnerOneLikenessScore: 0.88,
   partnerTwoLikenessScore: 0.86,
   partnerIdentitySeparation: true,
+  partnerOneHairConsistent: true,
+  partnerTwoHairConsistent: true,
+  partnerOneHair: { reference: "hair", generated: "hair", hairlineAndStyleMatch: true, facialHairMatches: true },
+  partnerTwoHair: { reference: "bald", generated: "bald", hairlineAndStyleMatch: true, facialHairMatches: true },
   heightConsistent:true, anatomyConsistent:true, architectureConsistent:true, motionConsistent:true,
   venueScore: 0.85,
   compositionScore: 0.8,
@@ -79,9 +83,11 @@ test("parseJudgeReport rejects a verdict with a missing integrity flag instead o
 
 test("threshold and floor checks separate below-target frames from unusable ones", () => {
   assert.deepEqual(thresholdFailures(passingReport), []);
-  const belowTarget = { ...passingReport, partnerTwoLikenessScore: 0.7, pass: false };
+  const belowTarget = { ...passingReport, compositionScore: 0.7, pass: false };
   assert.equal(thresholdFailures(belowTarget).length, 1);
-  assert.deepEqual(acceptanceFloorFailures(belowTarget), [], "0.70 clears the 0.66 partner floor");
+  assert.deepEqual(acceptanceFloorFailures(belowTarget), [], "composition alone may miss its target");
+  assert.ok(acceptanceFloorFailures({ ...passingReport, partnerTwoLikenessScore: 0.7 }).length);
+  assert.ok(acceptanceFloorFailures({ ...passingReport, venueScore: 0.74 }).length);
   const unusable = { ...passingReport, extraPeople: true, venueScore: 0.5 };
   const floors = acceptanceFloorFailures(unusable);
   assert.ok(floors.includes("extra people detected"));
@@ -261,4 +267,26 @@ test("a retired review model falls back to Pro on the same photos and still requ
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("hair loss, invented hair, altered facial hair and hidden hairlines veto a positive overall verdict", () => {
+  const observed = passingReport.partnerOneHair;
+  for (const change of [
+    { generated: "bald" }, { reference: "bald" }, { generated: "shaved" },
+    { generated: "unclear", reference: "unclear" }, { hairlineAndStyleMatch: false }, { facialHairMatches: false },
+  ]) {
+    for (const partner of ["partnerOneHair", "partnerTwoHair"]) {
+      const report = parseJudgeReport(JSON.stringify({ ...passingReport, [partner]: { ...observed, ...change } }));
+      assert.equal(report.pass, false);
+      assert.ok(thresholdFailures(report).some(f => f.includes("hair")));
+      assert.ok(acceptanceFloorFailures(report).some(f => f.includes("hair")));
+      const error = new GalleryQualityError("changed hair", report, { buffer: Buffer.alloc(1), mimeType: "image/jpeg" }, "test");
+      assert.match(qualityRetryGuidanceForError(error)!, /scalp coverage/);
+    }
+  }
+  const unchanged = parseJudgeReport(JSON.stringify(passingReport));
+  assert.equal(unchanged.pass, true);
+  assert.equal(unchanged.partnerTwoHairConsistent, true, "a genuinely bald reference must stay bald");
+  assert.equal("partnerOneHair" in unchanged, false, "appearance labels stay out of stored quality reports");
+  assert.throws(() => parseJudgeReport(JSON.stringify({ ...passingReport, partnerOneHair: undefined })), JudgeFormatError);
 });

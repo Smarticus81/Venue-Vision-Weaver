@@ -38,19 +38,8 @@ import {
 
 const DEFAULT_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const DEFAULT_GEMINI_IMAGE_TIMEOUT_MS = 180_000;
-/**
- * Production model chain. gpt-image-2.6-sunburst is the primary renderer: it is
- * OpenAI's precision image model, tuned for edits that preserve the subjects
- * and structures of the reference images, which is exactly what a gallery still
- * needs (both partners' faces plus the real venue architecture).
- * gpt-image-2.6-flare is the faster sibling and takes over when Sunburst is
- * unavailable; the Gemini native image models remain as a last-resort fallback.
- */
-const DEFAULT_IMAGE_MODELS = [
-  "gpt-image-2.6-sunburst",
-  "gpt-image-2.6-flare",
-  IMAGE_MODEL,
-];
+// Use the two multi-reference renderers validated for the venue workflow.
+const DEFAULT_IMAGE_MODELS = [IMAGE_MODEL, "gpt-image-2.6-sunburst"];
 const MAX_TOTAL_REFERENCE_IMAGES = 14;
 const MAX_COUPLE_REFERENCES = 3;
 const GENERATED_MIN_EDGE_PX = Number(process.env.GENERATED_IMAGE_MIN_EDGE_PX ?? "1024");
@@ -153,7 +142,7 @@ function referenceLimitsForModel(model: string): { couple: number; venue: number
   if (model === "gemini-3-pro-image") {
     return { couple: 3, venue: 6 };
   }
-  if (model === "gemini-3.1-flash-image") {
+  if (model === IMAGE_MODEL || model === "gemini-3.1-flash-image") {
     return { couple: 3, venue: 10 };
   }
   return { couple: MAX_COUPLE_REFERENCES, venue: MAX_TOTAL_REFERENCE_IMAGES - MAX_COUPLE_REFERENCES };
@@ -192,7 +181,7 @@ function buildReferenceManifest(params: {
     0,
     Math.max(
       1,
-      Math.min(limits.venue, MAX_TOTAL_REFERENCE_IMAGES - coupleRefs.length) - (params.wardrobe ? 1 : 0),
+      Math.min(limits.venue, MAX_TOTAL_REFERENCE_IMAGES - coupleRefs.length - (params.wardrobe ? 1 : 0)),
     ),
   );
   const venueImageIndex = coupleRefs.length + 1;
@@ -950,6 +939,7 @@ export function describeGalleryFailure(err: unknown): GalleryFailure {
       `venue match ${pct(r.venueScore)}`,
       `realism ${pct(r.compositionScore)}`,
     ];
+    if (!r.partnerOneHairConsistent || !r.partnerTwoHairConsistent) notes.push("hair or facial hair did not match");
     if (!r.facesVisible) notes.push("faces were not clearly visible");
     if (!r.exactlyTwoPartners || !r.partnerIdentitySeparation) {
       notes.push("both partners' identities could not be kept distinct");

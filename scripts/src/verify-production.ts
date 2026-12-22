@@ -173,8 +173,8 @@ function checkGalleryQaEvidence(): CheckResult {
     if (report.summary?.reelReady !== true || typeof report.reelPath !== "string") {
       failures.push("motion reel is missing");
     }
-    if (report.models?.image !== "gpt-image-2.6-sunburst") {
-      failures.push("primary image model is not gpt-image-2.6-sunburst");
+    if (report.models?.image !== "gemini-nano-banana-3" && report.models?.image !== "gpt-image-2.6-sunburst") {
+      failures.push("primary image model must be Nano Banana 3 or Sunburst 2.6");
     }
     if (process.env.GALLERY_VIDEO_MODE === "gemini-omni-1.2-flash") {
       if (
@@ -194,6 +194,8 @@ function checkGalleryQaEvidence(): CheckResult {
           ![
             "pass",
             "partnerIdentitySeparation",
+            "partnerOneHairConsistent",
+            "partnerTwoHairConsistent",
             "heightConsistent",
             "anatomyConsistent",
             "architectureConsistent",
@@ -204,11 +206,11 @@ function checkGalleryQaEvidence(): CheckResult {
       failures.push("Each still must pass identity, stature, anatomy and venue checks");
     }
     if (report.models?.qualityGate !== "on") failures.push("quality gate was not enabled");
-    if (!numberAtLeast(report.summary?.minLikenessScore, 0.82)) {
-      failures.push("minimum likeness score is below 0.82");
+    if (!numberAtLeast(report.summary?.minLikenessScore, 0.85)) {
+      failures.push("minimum likeness score is below 0.85");
     }
-    if (!numberAtLeast(report.summary?.minPartnerScore, 0.78)) {
-      failures.push("minimum per-partner likeness score is below 0.78");
+    if (!numberAtLeast(report.summary?.minPartnerScore, 0.85)) {
+      failures.push("minimum per-partner likeness score is below 0.85");
     }
     if (!numberAtLeast(report.summary?.minVenueScore, 0.8)) {
       failures.push("minimum venue score is below 0.80");

@@ -87,6 +87,8 @@ const passingReport = {
   partnerOneLikenessScore: 0.88,
   partnerTwoLikenessScore: 0.86,
   partnerIdentitySeparation: true,
+  partnerOneHairConsistent: true,
+  partnerTwoHairConsistent: true,
   heightConsistent: true,
   anatomyConsistent: true,
   architectureConsistent: true,

@@ -344,9 +344,8 @@ test("Nano Banana 3 uses stateless Interactions and sends its key in the x-goog-
 
 test("configuredImageModelsFromEnv reads the provider-neutral chain with legacy fallbacks", () => {
   assert.deepEqual(configuredImageModelsFromEnv({}), [
-    "gpt-image-2.6-sunburst",
-    "gpt-image-2.6-flare",
     "gemini-nano-banana-3",
+    "gpt-image-2.6-sunburst",
   ]);
   assert.deepEqual(configuredImageModelsFromEnv({ IMAGE_MODEL: "gpt-image-2.6-flare", IMAGE_FALLBACK_MODELS: "gpt-image-2.6-flare,gemini-3-pro-image" }), [
     "gpt-image-2.6-flare",

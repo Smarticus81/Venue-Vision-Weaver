@@ -36,7 +36,7 @@ const GALLERY_SCENES: WeddingScene[] = [
     title: "Grand Venue",
     aspectRatio: "16:9",
     coupleAction:
-      "Wide architectural wedding photograph. The same couple stands together, hand in hand, small enough to showcase the venue but large enough for both faces and silhouettes to remain recognizable.",
+      "Wide architectural wedding photograph. The same couple stands together, hand in hand, in the foreground, each occupying at least 60% of frame height. Leave architecture visible around them. Both faces and hairlines must remain sharply legible.",
     venueBeat:
       "The venue dominates the frame. Preserve its full architecture, scale, materials, lighting, and signature elements from the uploaded references.",
   },
@@ -76,6 +76,7 @@ export function buildSceneKontextPrompt(
   const lines = [
     `Photorealistic ${style.name} wedding gallery image.`,
     "IDENTITY LOCK: use the two adult people from the couple reference images as the only couple in the output. Preserve exact likeness: face shape, eyes, eyebrows, nose, mouth, jawline, ears, hair color, hair texture, hair length, glasses, freckles, moles, skin tone, age, build, and natural expression. Do not beautify, slim, de-age, face-swap, or replace either person.",
+    "Check each original portrait before composing. Keep the exact scalp coverage, density, temple shape, length, texture, hairline, eyebrows, beard, moustache or clean shave for that individual. Hair stays hair. Bare scalps stay bare. No hair removal, wigs, hair additions or invented facial hair. Keep the top of each head and both hairlines in frame, evenly lit, without hats or opaque veils.",
     "VENUE LOCK: place them inside or around the exact wedding venue shown in the venue references. Preserve real architecture, materials, lighting, decor, scale, and signature details. Do not invent a generic ballroom, chapel, hotel, garden, or studio.",
     "COMPOSITING LOCK: match perspective, lens feel, light direction, contact shadows, ambient color, and scale so the couple appears photographed in the venue, not pasted on top.",
     `COUPLE STAGING: ${scene.coupleAction}`,

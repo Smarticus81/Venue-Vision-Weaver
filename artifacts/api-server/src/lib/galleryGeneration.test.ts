@@ -46,6 +46,8 @@ const goodReport: GalleryQualityReport = {
   partnerOneLikenessScore: 0.9,
   partnerTwoLikenessScore: 0.9,
   partnerIdentitySeparation: true,
+  partnerOneHairConsistent: true,
+  partnerTwoHairConsistent: true,
   heightConsistent:true, anatomyConsistent:true, architectureConsistent:true, motionConsistent:true,
   venueScore: 0.9,
   compositionScore: 0.9,
@@ -56,7 +58,7 @@ const goodReport: GalleryQualityReport = {
   pass: true,
   reasons: [],
 };
-const belowTargetReport: GalleryQualityReport = { ...goodReport, partnerTwoLikenessScore: 0.7, pass: false };
+const belowTargetReport: GalleryQualityReport = { ...goodReport, compositionScore: 0.7, pass: false };
 
 function stillResult(model = "gpt-image-2.6-sunburst") {
   return {
@@ -965,4 +967,22 @@ test("an automatic release requires four complete passing verdicts and all quali
   assert.ok(!passedRecheck([...firstThree, { ...goodReport, pass: false }]));
   assert.ok(!passedRecheck([...firstThree, { ...belowTargetReport, pass: true }]));
   assert.ok(!passedRecheck(new Array(4)));
+});
+
+test("a changed hairline triggers targeted retries and never leaves as a below-target frame", async () => {
+  const prompts: string[] = [];
+  const { deps, attempts } = stubDeps({
+    generateStill: async params => {
+      prompts.push(params.prompt);
+      return stillResult("gemini-nano-banana-3");
+    },
+    judgeFrame: async () => {
+      throw qualityError({ ...goodReport, partnerTwoHairConsistent: false, pass: false });
+    },
+  });
+  await assert.rejects(renderGalleryFrameWithQuality(
+    { sessionId: 7, scene, style, sceneIndex: 0, coupleBuffers: [ref,ref], venueBuffers: [ref] }, deps,
+  ), GalleryQualityError);
+  assert.match(prompts[1]!, /scalp coverage.*partner two/);
+  assert.ok(attempts.every(a => a.outcome === "rejected"));
 });

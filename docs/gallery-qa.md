@@ -52,30 +52,26 @@ Required environment:
 
 ```bash
 OPENAI_API_KEY=...
-IMAGE_MODEL=gpt-image-2.6-sunburst
-IMAGE_FALLBACK_MODELS=gpt-image-2.6-flare,gemini-nano-banana-3
+IMAGE_MODEL=gemini-nano-banana-3
+IMAGE_FALLBACK_MODELS=gpt-image-2.6-sunburst
 OPENAI_IMAGE_QUALITY=high
 GOOGLE_AI_API_KEY=...
-GEMINI_IMAGE_SIZE=2K
+GEMINI_IMAGE_SIZE=4K
 GENERATED_IMAGE_MIN_CONTRAST=8
 GENERATED_IMAGE_MIN_SHARPNESS=6
 GALLERY_FRAME_ATTEMPTS=4
-GEMINI_QUALITY_MODEL=gemini-helium
+GEMINI_QUALITY_MODEL=gemini-3.1-pro-preview
 GALLERY_QUALITY_GATE=on
-GALLERY_MIN_LIKENESS_SCORE=0.82
-GALLERY_MIN_PARTNER_LIKENESS_SCORE=0.78
+GALLERY_MIN_LIKENESS_SCORE=0.85
+GALLERY_MIN_PARTNER_LIKENESS_SCORE=0.85
 GALLERY_MIN_VENUE_SCORE=0.80
 GALLERY_MIN_COMPOSITION_SCORE=0.74
 ```
 
-Production QA should stay on the default chain: gpt-image-2.6-sunburst first,
-then gpt-image-2.6-flare, with Gemini Nano Banana 3 as the last-resort fallback.
-Sunburst is OpenAI's precision image model and is the one to review against,
-because it is the model that preserves reference subjects and structures most
-faithfully. Renders go to the OpenAI image edits endpoint with
-`input_fidelity=high` and up to 16 ordered reference images. Older image
-fallbacks can reduce reference capacity and should not be used for production
-likeness QA.
+Use the production reference order with Nano Banana 3 and the Sunburst 2.6
+fallback. Review both partners in all four outputs against their own portraits.
+Each person must retain their hair coverage, hairline and facial hair. A missing
+or uncertain comparison cannot satisfy quality review.
 
 Quality steps run low, medium, high, xhigh, max, and auto. Production uses
 `high`; cost and latency climb steeply above it, so raise it only for a
@@ -186,11 +182,11 @@ consented references described above. Clear any explicit `IMAGE_MODELS` or
 old judge and selector overrides. Pin these values in the QA environment.
 
 ```dotenv
-IMAGE_MODEL=gpt-image-2.6-sunburst
-IMAGE_FALLBACK_MODELS=gpt-image-2.6-flare,gemini-nano-banana-3
+IMAGE_MODEL=gemini-nano-banana-3
+IMAGE_FALLBACK_MODELS=gpt-image-2.6-sunburst
 OPENAI_IMAGE_QUALITY=high
-GEMINI_QUALITY_MODEL=gemini-helium
-GEMINI_VENUE_SELECTOR_MODEL=gemini-helium
+GEMINI_QUALITY_MODEL=gemini-3.1-pro-preview
+GEMINI_VENUE_SELECTOR_MODEL=gemini-3.1-pro-preview
 GALLERY_VIDEO_MODE=gemini-omni-1.2-flash
 ```
 

@@ -40,7 +40,7 @@ const MIN_PRODUCTION_GENERATED_IMAGE_CONTRAST = 8;
 const MIN_PRODUCTION_GENERATED_IMAGE_SHARPNESS = 6;
 
 /** Primary gallery renderer: OpenAI's precision gpt-image-2.6 model. */
-const PRIMARY_IMAGE_MODEL = "gpt-image-2.6-sunburst";
+const PRIMARY_IMAGE_MODEL = "gemini-nano-banana-3";
 const SUPPORTED_OPENAI_IMAGE_QUALITIES = ["low", "medium", "high", "xhigh", "max", "auto"];
 /** Env vars that can set the image model chain, in the order they win. */
 const IMAGE_MODEL_ENV_KEYS = [
@@ -174,7 +174,7 @@ function configuredImageModels(env: EnvLike): string[] {
   const fallbacks = (
     env.IMAGE_FALLBACK_MODELS ??
     env.GEMINI_IMAGE_FALLBACK_MODELS ??
-    "gpt-image-2.6-flare,gemini-nano-banana-3"
+    "gpt-image-2.6-sunburst"
   )
     .split(",")
     .map((model) => model.trim())
@@ -197,7 +197,7 @@ function numericEnvAtLeast(
 
 // Rolling upgrades may still have the previous, explicitly pinned precision renderer.
 function supportedPrimary(model: string | undefined): boolean {
-  return model === PRIMARY_IMAGE_MODEL || model === "gpt-image-2.5-sunburst";
+  return model === PRIMARY_IMAGE_MODEL || model === "gpt-image-2.6-sunburst" || model === "gpt-image-2.5-sunburst";
 }
 
 function isProductionQualityModel(model: string): boolean {
@@ -223,7 +223,7 @@ export function isProductionImageModel(model: string): boolean {
 }
 
 /**
- * A production chain starts with the precision gpt-image model and only falls
+ * A production chain starts with Nano Banana 3 or Sunburst and only falls
  * back to the other supported production models. Shared by the boot
  * validation and /readyz so both surfaces agree on what "ready" means.
  */
@@ -449,7 +449,7 @@ export function validateProductionEnvironment(env: EnvLike = process.env): strin
     // this hint the failure does not say which value to change.
     const source = IMAGE_MODEL_ENV_KEYS.find((key) => env[key]?.trim());
     errors.push(
-      `Image model chain must start with ${PRIMARY_IMAGE_MODEL} for best production likeness quality` +
+      `Image model chain must start with ${PRIMARY_IMAGE_MODEL} or a supported Sunburst model` +
         (source
           ? `; it currently starts with "${models[0]}" from ${source}. Set IMAGE_MODEL=${PRIMARY_IMAGE_MODEL} or unset ${source}.`
           : ""),

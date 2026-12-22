@@ -295,17 +295,13 @@ recognizable as two distinct real identities in all four stills, the venue must
 remain the uploaded venue, and the motion reel must be suitable for venue sales
 follow-up.
 
-The default image model chain leads with `gpt-image-2.6-sunburst`, OpenAI's
-precision image model, then `gpt-image-2.6-flare` for speed, then
-`gemini-nano-banana-3` as a last-resort fallback. Sunburst is chosen because a
-gallery still is a multi-reference composite that has to keep both partners'
-faces and the real venue architecture intact, which is exactly the editing
-precision it is built for. Renders go to the OpenAI image edits endpoint with
-`input_fidelity=high`, up to 16 ordered references, and a per-scene render size
-derived from the scene aspect ratio.
+The default chain uses `gemini-nano-banana-3` with ordered references and
+`gpt-image-2.6-sunburst` as the alternate. Test paid editing with a synthetic
+image for each key. Model listings alone cannot verify billing. Check both
+partners' hair and facial hair as well as their face scores in every frame.
 
 `OPENAI_API_KEY` is required in production whenever the chain contains a
-gpt-image model. Production QA requires `gpt-image-2.6-sunburst`. Boot also
+gpt-image model. Production QA accepts Nano Banana 3 and Sunburst 2.6. Boot also
 accepts the previous 2.5 Sunburst alias during migration. See the
 [motion rollout](gallery-qa.md#motion-rollout) before enabling video. `GOOGLE_AI_API_KEY` stays required as well: the
 multimodal quality judge and the venue reference selector still run on Gemini.

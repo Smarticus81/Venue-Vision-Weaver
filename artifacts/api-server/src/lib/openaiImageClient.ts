@@ -26,7 +26,6 @@ import {
 
 const DEFAULT_OPENAI_API_BASE = "https://api.openai.com/v1";
 const DEFAULT_QUALITY = "high";
-const DEFAULT_INPUT_FIDELITY = "high";
 const DEFAULT_OUTPUT_FORMAT = "jpeg";
 const DEFAULT_OUTPUT_COMPRESSION = 95;
 const DEFAULT_TIMEOUT_MS = 180_000;
@@ -115,11 +114,6 @@ export function openaiImageQuality(): string {
   const configured = process.env.OPENAI_IMAGE_QUALITY?.trim().toLowerCase();
   if (configured && SUPPORTED_QUALITIES.has(configured)) return configured;
   return DEFAULT_QUALITY;
-}
-
-function openaiInputFidelity(): string {
-  const configured = process.env.OPENAI_IMAGE_INPUT_FIDELITY?.trim().toLowerCase();
-  return configured === "low" ? "low" : DEFAULT_INPUT_FIDELITY;
 }
 
 function openaiOutputFormat(): string {
@@ -246,7 +240,8 @@ function buildEditsForm(params: {
   form.append("n", "1");
   form.append("size", params.size);
   form.append("quality", openaiImageQuality());
-  form.append("input_fidelity", openaiInputFidelity());
+  // GPT Image 2+ always uses high input fidelity. The legacy field is unsupported.
+  if (params.model.startsWith("gpt-image-2.6-")) form.append("complexity", "high");
   form.append("output_format", outputFormat);
   if (compression !== undefined) {
     form.append("output_compression", String(compression));

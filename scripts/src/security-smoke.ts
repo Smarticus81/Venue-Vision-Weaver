@@ -233,7 +233,6 @@ const originalEnv = {
   OPENAI_API_BASE_URL: process.env.OPENAI_API_BASE_URL,
   OPENAI_IMAGE_SIZE: process.env.OPENAI_IMAGE_SIZE,
   OPENAI_IMAGE_QUALITY: process.env.OPENAI_IMAGE_QUALITY,
-  OPENAI_IMAGE_INPUT_FIDELITY: process.env.OPENAI_IMAGE_INPUT_FIDELITY,
   OPENAI_IMAGE_OUTPUT_FORMAT: process.env.OPENAI_IMAGE_OUTPUT_FORMAT,
   FFMPEG_PATH: process.env.FFMPEG_PATH,
 };
@@ -336,7 +335,6 @@ try {
   delete process.env.IMAGE_FALLBACK_MODELS;
   delete process.env.OPENAI_IMAGE_SIZE;
   delete process.env.OPENAI_IMAGE_QUALITY;
-  delete process.env.OPENAI_IMAGE_INPUT_FIDELITY;
   delete process.env.OPENAI_IMAGE_OUTPUT_FORMAT;
 
   const now = 1_000;
@@ -632,7 +630,7 @@ try {
     "production env keeps automated quality review enabled",
   );
   assert.ok(
-    envErrors.some((error) => error.includes("must start with gpt-image-2.6-sunburst")),
+    envErrors.some((error) => error.includes("must start with gemini-nano-banana-3")),
     "production env requires the precision gpt-image model first for likeness quality",
   );
   assert.ok(
@@ -1144,6 +1142,7 @@ try {
     true,
     "the shared image-chain policy accepts gpt-image-2.6-sunburst first with supported fallbacks",
   );
+  assert.ok(isProductionImageModelChain(["gemini-nano-banana-3", "gpt-image-2.6-sunburst"]));
   for (const chain of [
     ["gemini-3-pro-image", "gpt-image-2.6-sunburst"],
     ["gpt-image-2.6-sunburst", "gemini-2.5-flash-image"],
@@ -1357,7 +1356,7 @@ try {
   ] as const) {
     assert.match(
       source,
-      /GALLERY_FRAME_ATTEMPTS=4[\s\S]*GALLERY_MIN_LIKENESS_SCORE=0\.82[\s\S]*GALLERY_MIN_PARTNER_LIKENESS_SCORE=0\.78[\s\S]*GALLERY_MIN_VENUE_SCORE=0\.80[\s\S]*GALLERY_MIN_COMPOSITION_SCORE=0\.74/s,
+      /GALLERY_FRAME_ATTEMPTS=4[\s\S]*GALLERY_MIN_LIKENESS_SCORE=0\.85[\s\S]*GALLERY_MIN_PARTNER_LIKENESS_SCORE=0\.85[\s\S]*GALLERY_MIN_VENUE_SCORE=0\.80[\s\S]*GALLERY_MIN_COMPOSITION_SCORE=0\.74/s,
       `${label} documents the production likeness and venue quality floor`,
     );
     assert.match(
@@ -2113,8 +2112,8 @@ try {
   process.env.NODE_ENV = "test";
   assert.deepEqual(
     configuredImageModels(),
-    ["gpt-image-2.6-sunburst", "gpt-image-2.6-flare", "gemini-nano-banana-3"],
-    "default image model chain leads with gpt-image-2.6-sunburst and keeps Gemini as a fallback",
+    ["gemini-nano-banana-3", "gpt-image-2.6-sunburst"],
+    "default image chain uses Nano Banana 3 and Sunburst 2.6",
   );
 
   process.env.IMAGE_MODEL = "new-style-primary";
@@ -2313,11 +2312,8 @@ try {
   assert.equal(submittedForm?.get("model"), "gpt-image-2.6-sunburst");
   assert.equal(submittedForm?.get("size"), "1536x1536", "1:1 scenes render at 1536x1536");
   assert.equal(submittedForm?.get("quality"), "high");
-  assert.equal(
-    submittedForm?.get("input_fidelity"),
-    "high",
-    "high input fidelity keeps both partners' faces and the real venue intact",
-  );
+  assert.equal(submittedForm?.has("input_fidelity"), false, "model-native fidelity omits the legacy parameter");
+  assert.equal(submittedForm?.get("complexity"), "high");
   assert.equal(submittedForm?.get("n"), "1");
   assert.equal(submittedForm?.get("output_format"), "jpeg");
   assert.equal(
