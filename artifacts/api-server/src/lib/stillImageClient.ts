@@ -213,7 +213,7 @@ function buildReferenceManifest(params: {
       ? `VENUE COVERAGE ROLES: ${venueCoverageSummary}. Use these roles to choose the correct real venue feature for this scene while preserving the exact architecture from the matching uploaded reference.\n`
       : "") +
     `COMPOSITING HARD CONSTRAINT: integrate the exact couple naturally into the exact venue photograph with realistic scale, perspective, contact shadows, lens depth, matching light direction, and believable camera optics. Keep both faces crisp, unobstructed, front-readable, and fully visible. Do not crop through faces. Do not add extra people.\n`;
-  const outputLine = `Output: one photorealistic ${params.aspectInstruction} cinematic wedding photograph with both people from the couple references together inside the venue. Instant recognition required. No text, captions, watermarks, or logos.`;
+  const outputLine = `Output: one photorealistic ${params.aspectInstruction} cinematic wedding photograph. Place both people from the couple references in the exact camera view of INPUT IMAGE ${venueImageIndex}. Keep outdoor views outdoors and indoor views indoors, even if other references show a different setting. Instant recognition required. No text, captions, watermarks, or logos.`;
 
   const labels: string[] = [];
   coupleRefs.forEach((_, index) => {
@@ -241,7 +241,7 @@ function buildReferenceManifest(params: {
 
   if (params.wardrobe) {
     labels.push(
-      `INPUT IMAGE ${labels.length + 1}: WARDROBE ONLY. Match each partner's visible attire, fabric, neckline, accessories and bouquet in this checked photograph. Never copy facial features, body proportions, framing or venue geometry from this shot. Original photos govern identity, hair, stature and location.`,
+      `INPUT IMAGE ${labels.length + 1}: WARDROBE ONLY. Match each partner's visible attire, fabric, neckline, accessories and bouquet in this checked photograph. Discard its background completely. Use INPUT IMAGE ${venueImageIndex} as the location. Original couple photos govern identity, hair and stature.`,
     );
   }
   return {

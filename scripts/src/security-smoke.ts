@@ -2488,6 +2488,12 @@ try {
     "generation labels the scene anchor with its explicit venue coverage role",
   );
   assert.ok(
+    fallbackTextParts.includes("exact camera view of INPUT IMAGE 4") &&
+      fallbackTextParts.includes("Keep outdoor views outdoors") &&
+      !fallbackTextParts.includes("together inside the venue"),
+    "an exterior venue photo must never be contradicted by an indoor-only instruction",
+  );
+  assert.ok(
     fallbackTextParts.includes("VENUE HIGH-FIDELITY CONTEXT REFERENCE 2"),
     "generation labels the strongest additional venue references as high-fidelity context",
   );

@@ -19,6 +19,7 @@ import {
   acceptanceFloorFailures,
   assertGalleryFrameQuality,
   frameQualityScore,
+  missedVenue,
   qualityRetryGuidanceForError,
   type GalleryQualityReport,
   type JudgeFrameParams,
@@ -97,49 +98,24 @@ export const defaultGalleryRenderDeps: GalleryRenderDeps = {
 };
 
 /**
- * Venue reference order for one scene: the scene's preferred coverage slots
- * first (exterior for the wide shot, detail for the close one...), each
- * coverage group ordered by the selector's ranking, then the rest of the
- * ranking, then every remaining photo. The first index is the scene anchor.
+ * Use the selector's visual ranking first. A legacy room label must never
+ * force several compositions onto the same shot. Tags fill gaps in a partial
+ * ranking, then any remaining photos are available for venue retries.
  */
 export function orderVenueReferenceIndexes(
   sceneId: string,
   refs: Array<{ coverage?: VenueMediaCoverage | null }>,
   rankedIndexes: number[],
 ): number[] {
-  const rankPosition = new Map<number, number>();
-  rankedIndexes.forEach((index, position) => {
-    if (!rankPosition.has(index)) rankPosition.set(index, position);
-  });
-  const byRank = (a: number, b: number) =>
-    (rankPosition.get(a) ?? Number.MAX_SAFE_INTEGER) - (rankPosition.get(b) ?? Number.MAX_SAFE_INTEGER) || a - b;
   const coverageIndexes = preferredVenueCoveragesForScene(sceneId).flatMap((coverage) =>
-    refs.flatMap((ref, index) => (ref.coverage === coverage ? [index] : [])).sort(byRank),
+    refs.flatMap((ref, index) => (ref.coverage === coverage ? [index] : [])),
   );
   const ordered = [
-    ...coverageIndexes,
     ...rankedIndexes.filter((index) => Number.isInteger(index) && index >= 0 && index < refs.length),
+    ...coverageIndexes,
     ...refs.map((_, index) => index),
   ];
   return [...new Set(ordered)];
-}
-
-async function selectVenueReferences(
-  scene: WeddingScene,
-  venueBuffers: ImageRef[],
-  deps: GalleryRenderDeps,
-  signal?: AbortSignal,
-): Promise<{ sceneVenueRef: ImageRef; venueRefs: ImageRef[]; venueReferenceIndexes: number[] }> {
-  const rankedIndexes = await deps.rankVenueReferences(scene, venueBuffers, signal);
-  // Rank the whole venue, then give both the renderer and reviewer one real
-  // camera view. Mixing different rooms in a single shot invites composites.
-  const venueReferenceIndexes = orderVenueReferenceIndexes(scene.id, venueBuffers, rankedIndexes).slice(0, 1);
-  const venueRefs = venueReferenceIndexes.map((index) => venueBuffers[index]!);
-  return {
-    sceneVenueRef: venueRefs[0] ?? venueBuffers[0]!,
-    venueRefs,
-    venueReferenceIndexes,
-  };
 }
 
 /** render_attempts outcome + error class for a failed render call. */
@@ -185,12 +161,9 @@ export async function renderGalleryFrameWithQuality(
   deps: GalleryRenderDeps = defaultGalleryRenderDeps,
 ): Promise<GalleryFrameRenderResult> {
   const { sessionId, scene, style, sceneIndex, coupleBuffers, venueBuffers, signal } = ctx;
-  const { sceneVenueRef, venueRefs, venueReferenceIndexes } = await selectVenueReferences(
-    scene,
-    venueBuffers,
-    deps,
-    signal,
-  );
+  const ranked = await deps.rankVenueReferences(scene, venueBuffers, signal);
+  const views = orderVenueReferenceIndexes(scene.id, venueBuffers, ranked);
+  let view = 0;
   const coupleRefs = coupleBuffers.slice(0, MAX_COUPLE_REFERENCES);
   const maxAttempts = frameAttempts();
   const billingDenied = ctx.billingDenied ?? new Map<ImageProvider, string>();
@@ -200,6 +173,7 @@ export async function renderGalleryFrameWithQuality(
   let retryGuidance: string | null = null;
   let bestFallback: {
     score: number;
+    venueReferenceIndexes: number[];
     raw: Buffer;
     report: GalleryQualityReport;
     model: string;
@@ -209,6 +183,11 @@ export async function renderGalleryFrameWithQuality(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     signal?.throwIfAborted();
+    // Give both models the same single view, even after a venue retry.
+    const venueIndex = views[view]!;
+    const venueReferenceIndexes = [venueIndex];
+    const sceneVenueRef = venueBuffers[venueIndex]!;
+    const venueRefs = [sceneVenueRef];
     attemptsMade = attempt;
     const started = deps.now();
     let generated: GeneratedStillResult;
@@ -334,6 +313,7 @@ export async function renderGalleryFrameWithQuality(
         ) {
           bestFallback = {
             score,
+            venueReferenceIndexes,
             raw: generated.buffer,
             report: err.report,
             model: generated.model,
@@ -342,6 +322,7 @@ export async function renderGalleryFrameWithQuality(
         }
         const nextGuidance = qualityRetryGuidanceForError(err);
         if (nextGuidance) retryGuidance = nextGuidance;
+        if (missedVenue(err.report) && views.length > 1) view = (view + 1) % views.length;
         lastErr = err;
         logger.warn(
           {
@@ -366,7 +347,7 @@ export async function renderGalleryFrameWithQuality(
             raw: bestFallback.raw,
             qualityReport: bestFallback.report,
             judgeStatus: "below_target",
-            venueReferenceIndexes,
+            venueReferenceIndexes: bestFallback.venueReferenceIndexes,
             attempts: attempt,
             model: bestFallback.model,
             fallbackUsed: bestFallback.fallbackUsed,
@@ -404,7 +385,7 @@ export async function renderGalleryFrameWithQuality(
         raw: bestFallback.raw,
         qualityReport: bestFallback.report,
         judgeStatus: "below_target",
-        venueReferenceIndexes,
+        venueReferenceIndexes: bestFallback.venueReferenceIndexes,
         attempts: attemptsMade,
         model: bestFallback.model,
         fallbackUsed: bestFallback.fallbackUsed,

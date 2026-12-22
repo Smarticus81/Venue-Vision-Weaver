@@ -181,7 +181,7 @@ export function qualityRetryGuidanceForError(err: unknown): string | null {
   if (!r.partnerOneHairConsistent || !r.partnerTwoHairConsistent) {
     const who = !r.partnerOneHairConsistent && !r.partnerTwoHairConsistent
       ? "both partners" : !r.partnerOneHairConsistent ? "partner one" : "partner two";
-    corrections.push(`restore the original scalp coverage, hairline, visible length, texture, hair color and facial hair for ${who} from the individual portraits. Show the entire head in even light without adding hair, removing hair or exposing a new bald area`);
+    corrections.push(`restore the original scalp coverage, hairline, visible length, texture, hair color and facial hair for ${who} from the individual portraits. Keep the exact temple shape and any natural irregularities or thinning. No barber line-up, straightening, filling, shaving or smoothing the hairline. Show the entire head in even light without adding hair, removing hair or exposing a new bald area`);
   }
   if (!r.heightConsistent)
     corrections.push(
@@ -237,6 +237,11 @@ export function qualityRetryGuidanceForError(err: unknown): string | null {
     unique.map((item) => `- ${item}`).join("\n"),
     "Do not compensate by hiding faces, changing the couple, changing the venue, adding people, adding text, or making the image less photorealistic.",
   ].join("\n");
+}
+
+/** Change camera view only for an actual setting mismatch. */
+export function missedVenue(report: GalleryQualityReport): boolean {
+  return !report.architectureConsistent || report.venueScore < MIN_VENUE_SCORE;
 }
 
 /*
@@ -573,16 +578,22 @@ async function callJudgeOnce(apiKey: string, parts: Part[], signal?: AbortSignal
   return parseJudgeReport(extractText(json));
 }
 
-// A blanket borderline grade paired with "pass" can be a single confidence
-// value copied into every field. Reinspect the same pixels once, blind to
-// those grades, within the original call budget. Never appeal a hard failure.
+// A positive verdict can conflict with a marginal score, or the model can
+// copy a single confidence value into every field. Reinspect the same pixels
+// once, blind to those grades. Never appeal a hard failure or a veto.
 function needsSecondLook(report: GalleryQualityReport): boolean {
-  const score = report.likenessScore;
-  return report.pass && integrityFailures(report).length === 0 &&
-    score === report.partnerOneLikenessScore && score === report.partnerTwoLikenessScore &&
-    score === report.venueScore && score === report.compositionScore &&
-    score >= Math.max(MIN_LIKENESS_SCORE, MIN_PARTNER_LIKENESS_SCORE, MIN_VENUE_SCORE) - 0.10 &&
-    thresholdFailures(report).length > 0 && acceptanceFloorFailures(report).length > 0;
+  if (!report.pass || integrityFailures(report).length || !acceptanceFloorFailures(report).length) return false;
+  const dimensions = [
+    [report.likenessScore, MIN_LIKENESS_SCORE],
+    [report.partnerOneLikenessScore, MIN_PARTNER_LIKENESS_SCORE],
+    [report.partnerTwoLikenessScore, MIN_PARTNER_LIKENESS_SCORE],
+    [report.venueScore, MIN_VENUE_SCORE],
+    [report.compositionScore, MIN_COMPOSITION_SCORE],
+  ] as const;
+  const uniform = dimensions.every(([score]) => score === report.likenessScore);
+  const reviewMargin = uniform ? 0.10 : 0.05;
+  return dimensions.some(([score, target]) => score < target) &&
+    dimensions.every(([score, target]) => score >= target - reviewMargin);
 }
 
 /**

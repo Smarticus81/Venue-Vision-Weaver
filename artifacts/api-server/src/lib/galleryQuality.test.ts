@@ -142,6 +142,10 @@ test("a contradictory uniform grade gets one blind review of the same still, nev
       assert.equal(calls.length, second ? 2 : 3);
     }
     second = passingReport;
+    calls.length = 0;
+    first = { ...passingReport, partnerTwoLikenessScore: 0.82 };
+    assert.equal((await assertGalleryFrameQuality(params, options))?.partnerTwoLikenessScore, passingReport.partnerTwoLikenessScore);
+    assert.equal(calls.length, 2);
     for (first of [{ ...disputed, pass: false }, { ...disputed, extraPeople: true },
       { ...disputed, partnerTwoHair: { ...disputed.partnerTwoHair, generated: "hair" } },
       { ...disputed, partnerOneLikenessScore: 0.6 }]) {

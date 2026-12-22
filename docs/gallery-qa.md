@@ -110,14 +110,18 @@ The automated summary is a gate, not final approval. It reports:
 The harness renders scenes one after another and keeps its attempt log in the
 report. Live sessions use the same renderer with production plumbing around it:
 
-- Each scene ranks all venue photos and uses a single camera view for
-  generation and review. Directed galleries start with the portrait. The
+- Each scene ranks all venue photos visually. Room tags only fill gaps in the
+  ranking. Generation and review use the same single view per attempt. A
+  venue mismatch moves the next attempt to the next available view. Face or
+  pose issues alone keep the chosen backdrop.
+- Directed galleries start with the portrait. The
   first strictly approved image guides outfits for the remaining scenes,
   including on resume. Original uploads always determine identity and height.
   A quality miss can move on to the next view. A shared provider block before
   that first approval leaves unstarted views marked as skipped.
-- If a still gets an affirmative verdict but the same borderline score in
-  every dimension, the reviewer can inspect it once more at higher resolution
+- If a still gets an affirmative verdict but misses a mandatory score by up
+  to five points (ten if the same grade was repeated in every dimension),
+  the reviewer can inspect it once more at higher resolution
   within the same three-call budget. All integrity checks must already have
   passed. The second verdict must clear every target on its own. No partial
   score merging or additional render is used for this review.

@@ -100,7 +100,7 @@ function qualityError(report: GalleryQualityReport) {
 
 /* ------------------------------------------------------- reference order */
 
-test("venue references put the scene's preferred coverage first, ranked within each coverage group", () => {
+test("visual ranking overrides legacy room labels, with labels filling gaps", () => {
   const refs = [
     { coverage: "detail" as const },
     { coverage: "reception" as const },
@@ -109,13 +109,36 @@ test("venue references put the scene's preferred coverage first, ranked within e
     { coverage: null },
     { coverage: "ceremony" as const },
   ];
-  // grand-venue prefers exterior, ceremony, reception, natural_light; the
-  // ranking prefers the second exterior photo.
-  const order = orderVenueReferenceIndexes("grand-venue", refs, [3, 4, 0, 2]);
-  assert.deepEqual(order.slice(0, 4), [3, 2, 5, 1]);
-  assert.deepEqual(order.slice(4), [4, 0], "then the rest of the ranking, then any remaining photo");
+  const order = orderVenueReferenceIndexes("grand-venue", refs, [4, 3, 0, 3]);
+  assert.deepEqual(order, [4, 3, 0, 2, 5, 1]);
   assert.equal(new Set(order).size, refs.length);
   assert.deepEqual(orderVenueReferenceIndexes("grand-venue", [{}, {}], [7, -1, 1]), [1, 0], "out-of-range ranks ignored");
+});
+
+test("a venue miss changes views, a likeness miss keeps the view, and the stored view matches the judged photo", async () => {
+  const first = { ...ref, coverage: "ceremony" as const };
+  const second = { ...ref, buffer: Buffer.from("view two") };
+  const generated: Buffer[] = [];
+  let checks = 0;
+  const { deps } = stubDeps({
+    rankVenueReferences: async () => [1, 0],
+    generateStill: async input => {
+      generated.push(input.venueReference.buffer);
+      assert.deepEqual(input.venueReferences, [input.venueReference]);
+      return stillResult();
+    },
+    judgeFrame: async input => {
+      assert.equal(input.venueReferences[0]!.buffer, generated[checks++]);
+      if (checks === 1) throw qualityError({ ...goodReport, architectureConsistent: false, pass: false });
+      if (checks === 2) throw qualityError({ ...goodReport, partnerTwoHairConsistent: false, pass: false });
+      return goodReport;
+    },
+  });
+  const result = await renderGalleryFrameWithQuality({
+    sessionId: 7, scene, style, sceneIndex: 0, coupleBuffers: [ref, ref], venueBuffers: [first, second],
+  }, deps);
+  assert.deepEqual(generated, [second.buffer, first.buffer, first.buffer]);
+  assert.deepEqual(result.venueReferenceIndexes, [0]);
 });
 
 /* ---------------------------------------------------------- render loop */
@@ -980,8 +1003,9 @@ test("a high-scoring invented venue does not displace a safe fallback", async ()
     }
   });
   const result = await renderGalleryFrameWithQuality(
-    {sessionId:7,scene,style,sceneIndex:0,coupleBuffers:[ref,ref],venueBuffers:[ref]},deps);
+    {sessionId:7,scene,style,sceneIndex:0,coupleBuffers:[ref,ref],venueBuffers:[ref,ref,ref,ref]},deps);
   assert.equal(result.judgeStatus,"below_target");
+  assert.deepEqual(result.venueReferenceIndexes, [0]);
   assert.equal(result.qualityReport?.architectureConsistent,true);
 });
 
