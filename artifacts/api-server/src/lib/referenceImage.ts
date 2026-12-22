@@ -14,7 +14,7 @@ export type ReferenceAspectRatio = "3:4" | "4:3" | "16:9" | "1:1" | "9:16";
 /** Couple photos needed for a faithful likeness; the upload API enforces the same floor. */
 export const MIN_COUPLE_REFERENCES = 2;
 /** Venue photos needed before any gallery renders; venue readiness reads this. */
-export const MIN_VENUE_REFERENCES = 5;
+export const MIN_VENUE_REFERENCES = 1;
 
 function assertImageClearEnough(
   label: string,
@@ -47,7 +47,7 @@ export async function assertReferenceImagesValid(
   }
   if (venueBuffers.length < MIN_VENUE_REFERENCES) {
     throw new ReferenceImageError(
-      `At least ${MIN_VENUE_REFERENCES} venue reference photos are required. The venue owner must upload complete venue coverage before generation.`,
+      "Add a venue photo before creating a gallery.",
       "venue",
     );
   }

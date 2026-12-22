@@ -239,7 +239,7 @@ export function checkSampleAllowed(
     return {
       ok: false,
       status: 409,
-      error: "Add your five venue photos first; the sample is built from them.",
+      error: "Add a venue photo to create a sample gallery.",
       code: "venue_not_ready",
     };
   }

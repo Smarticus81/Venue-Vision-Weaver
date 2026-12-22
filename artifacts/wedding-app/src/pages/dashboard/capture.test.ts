@@ -67,7 +67,7 @@ test("email and month validation", () => {
 });
 
 test("createSessionErrorCopy turns server codes into owner copy", () => {
-  assert.match(createSessionErrorCopy("venue_not_ready", "x"), /five photo views/);
+  assert.match(createSessionErrorCopy("venue_not_ready", "x"), /a venue photo/);
   assert.match(createSessionErrorCopy("stale_upload", "x"), /again/);
   assert.equal(createSessionErrorCopy(undefined, "fallback"), "fallback");
   assert.equal(createSessionErrorCopy("brand_new_code", "fallback"), "fallback");

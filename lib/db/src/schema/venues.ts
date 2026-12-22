@@ -12,6 +12,7 @@ export const VENUE_MEDIA_COVERAGES = [
   "reception",
   "detail",
   "natural_light",
+  "general",
 ] as const;
 export type VenueMediaCoverage = (typeof VENUE_MEDIA_COVERAGES)[number];
 

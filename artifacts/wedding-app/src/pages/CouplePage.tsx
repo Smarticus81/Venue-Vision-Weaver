@@ -1198,7 +1198,11 @@ function DetailsStep({
           />
         ) : null}
 
-        <p className="cp-help">We’ll email your private gallery link when it’s ready.</p>
+        <p className="cp-help">
+          {venue.reviewBeforeSend
+            ? `${venue.name} will review your gallery before emailing your private link.`
+            : "We’ll email your private gallery link when it’s ready."}
+        </p>
 
         {formError ? (
           <p role="alert" className="cp-field-error">

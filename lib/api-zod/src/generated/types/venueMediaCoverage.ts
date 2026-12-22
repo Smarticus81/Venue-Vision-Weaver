@@ -7,7 +7,7 @@
  */
 
 /**
- * Coverage role of the venue reference photo for scene-specific generation.
+ * Optional scene hint. Unclassified photos use general.
  */
 export type VenueMediaCoverage =
   (typeof VenueMediaCoverage)[keyof typeof VenueMediaCoverage];
@@ -18,4 +18,5 @@ export const VenueMediaCoverage = {
   reception: "reception",
   detail: "detail",
   natural_light: "natural_light",
+  general: "general",
 } as const;

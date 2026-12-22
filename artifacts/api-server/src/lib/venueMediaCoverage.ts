@@ -22,25 +22,6 @@ export function isVenueMediaCoverage(value: unknown): value is VenueMediaCoverag
   );
 }
 
-export function venueMediaCoverageStatus(
-  media: Array<{ coverage?: string | null }>,
-): {
-  ready: boolean;
-  present: VenueMediaCoverage[];
-  missing: VenueMediaCoverage[];
-} {
-  const present = new Set<VenueMediaCoverage>();
-  for (const item of media) {
-    if (isVenueMediaCoverage(item.coverage)) present.add(item.coverage);
-  }
-  const missing = VENUE_MEDIA_COVERAGES.filter((coverage) => !present.has(coverage));
-  return {
-    ready: missing.length === 0,
-    present: VENUE_MEDIA_COVERAGES.filter((coverage) => present.has(coverage)),
-    missing,
-  };
-}
-
 export function preferredVenueCoveragesForScene(sceneId: string): VenueMediaCoverage[] {
   switch (sceneId) {
     case "portrait-vertical":

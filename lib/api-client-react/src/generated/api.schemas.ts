@@ -274,7 +274,7 @@ export interface OrgCreditHistoryResponse {
 }
 
 /**
- * Coverage role of the venue reference photo for scene-specific generation.
+ * Optional scene hint. Unclassified photos use general.
  */
 export type VenueMediaCoverage =
   (typeof VenueMediaCoverage)[keyof typeof VenueMediaCoverage];
@@ -285,6 +285,7 @@ export const VenueMediaCoverage = {
   reception: "reception",
   detail: "detail",
   natural_light: "natural_light",
+  general: "general",
 } as const;
 
 export interface VenueMediaItem {
@@ -315,13 +316,16 @@ export interface VenuePublicResponse {
   bookingUrl?: string | null;
   createdAt?: string;
   media: VenueMediaItem[];
-  /** True when the venue has enough reference photography for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves. */
+  /** True when the venue has at least one uploaded photo for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves. */
   isReady: boolean;
   /** True when the venue has a booking URL, website, or contact email the share-page date CTA can use. */
   bookingReady: boolean;
   /** Cloudflare Turnstile site key when bot protection is enabled on session creation; null otherwise. */
   turnstileSiteKey: string | null;
-  /** Coverage roles the venue still lacks reference photos for (empty when ready). */
+  /**
+   * Always empty. No photo categories are required.
+   * @deprecated
+   */
   missingCoverages: VenueMediaCoverage[];
   /** One line the venue shows under the reel on the share page. */
   incentiveText?: string | null;
@@ -335,9 +339,12 @@ export interface ListVenueMediaResponse {
   media: VenueMediaItem[];
 }
 
+/**
+ * Upload any venue photo. Omit coverage for an unclassified image.
+ */
 export interface AddVenueMediaBody {
   objectKey: string;
-  coverage: VenueMediaCoverage;
+  coverage?: VenueMediaCoverage;
   displayOrder?: number;
 }
 

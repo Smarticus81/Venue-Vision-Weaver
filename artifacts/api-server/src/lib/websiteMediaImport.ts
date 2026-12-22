@@ -14,11 +14,7 @@ import {
   NEAR_DUPLICATE_HAMMING,
   type ReferenceImageQuality,
 } from "./referenceImageQuality.js";
-import {
-  VENUE_MEDIA_COVERAGES,
-  venueMediaCoverageStatus,
-  type VenueMediaCoverage,
-} from "./venueMediaCoverage.js";
+import type { VenueMediaCoverage } from "./venueMediaCoverage.js";
 
 /*
  * "Import photos from your website" for venue onboarding (shared-contract 2.3
@@ -49,7 +45,7 @@ const SUBPAGE_HINT = /wedding|venue|space|gallery|photo|event|tour|ceremony|rece
 
 export interface ImportedMediaDraft {
   objectKey: string;
-  coverage: VenueMediaCoverage;
+  coverage: VenueMediaCoverage | "general";
   perceptualHash: string;
   width: number;
   height: number;
@@ -125,36 +121,6 @@ export function guessCoverage(alt: string | null, url: string): VenueMediaCovera
     if (pattern.test(haystack)) return coverage;
   }
   return null;
-}
-
-/**
- * Assign coverage roles to imported photos: keyword guesses first, then fill
- * the roles the venue still lacks (in catalogue order), then "detail".
- */
-export function assignCoverages(
-  guesses: Array<VenueMediaCoverage | null>,
-  existingCoverages: Array<string | null>,
-): VenueMediaCoverage[] {
-  const present = new Set<string>(existingCoverages.filter((c): c is string => !!c));
-  const assigned: VenueMediaCoverage[] = [];
-  for (const guess of guesses) {
-    if (guess && !present.has(guess)) {
-      present.add(guess);
-      assigned.push(guess);
-      continue;
-    }
-    assigned.push(guess ?? "detail");
-  }
-  // Second pass: unguessed photos take the still-missing roles.
-  const missing = VENUE_MEDIA_COVERAGES.filter((coverage) => !present.has(coverage));
-  for (let i = 0; i < assigned.length && missing.length > 0; i += 1) {
-    if (guesses[i] == null) {
-      const next = missing.shift()!;
-      assigned[i] = next;
-      present.add(next);
-    }
-  }
-  return assigned;
 }
 
 function pickSubpages(html: string, pageUrl: string, max: number): string[] {
@@ -326,31 +292,16 @@ export async function importWebsiteMedia(input: WebsiteImportInput, deps: Websit
     });
   }
 
-  const coverages = assignCoverages(
-    kept.map((image) => image.guess),
-    input.existing.map((row) => row.coverage),
-  );
-  const media: ImportedMediaDraft[] = kept.map(({ guess: _guess, ...image }, index) => ({
+  // Preserve genuine hints, never assign a scene based on upload position.
+  const media: ImportedMediaDraft[] = kept.map(({ guess, ...image }) => ({
     ...image,
-    coverage: coverages[index] ?? "detail",
+    coverage: guess ?? "general",
   }));
 
   if (media.length === 0) {
     warnings.unshift(
-      `No usable photos were found on ${hostnameOf(home.finalUrl)} (need at least ${MIN_REFERENCE_EDGE_PX}px on each side). Upload your five space photos directly.`,
+      `No usable photos were found on ${hostnameOf(home.finalUrl)}. Upload a clear venue photo at least ${MIN_REFERENCE_EDGE_PX}px on each side.`,
     );
-  } else {
-    const after = venueMediaCoverageStatus([
-      ...input.existing.map((row) => ({ coverage: row.coverage })),
-      ...media.map((item) => ({ coverage: item.coverage })),
-    ]);
-    if (!after.ready) {
-      warnings.push(
-        `Imported ${media.length} photo${media.length === 1 ? "" : "s"}. Check the suggested roles, then add the missing ones: ${after.missing.join(", ")}.`,
-      );
-    } else {
-      warnings.push(`Imported ${media.length} photo${media.length === 1 ? "" : "s"}. Check the suggested roles before couples arrive.`);
-    }
   }
   if (rejectedQuality > 0) warnings.push(`${rejectedQuality} photo${rejectedQuality === 1 ? " was" : "s were"} too small or too dark to use.`);
   if (rejectedDuplicate > 0) warnings.push(`${rejectedDuplicate} near-duplicate photo${rejectedDuplicate === 1 ? " was" : "s were"} skipped.`);

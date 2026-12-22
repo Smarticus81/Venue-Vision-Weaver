@@ -7,8 +7,8 @@ import type { DashboardContext } from "./types";
 
 const STEP_COPY: Record<ActivationStepId, { title: string; body: string; action: string }> = {
   photos: {
-    title: "Add five venue photos",
-    body: "One for each view: exterior, ceremony, reception, a detail, natural light. Every gallery is built from them.",
+    title: "Add a venue photo",
+    body: "Choose a space you want couples to see. One clear photo is enough.",
     action: "Add photos",
   },
   booking_link: {
@@ -100,7 +100,6 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
                   {!step.done ? (
                     <p className="checklist-body">
                       {copy.body}
-                      {step.detail ? ` ${step.detail} so far.` : ""}
                     </p>
                   ) : null}
                 </div>
@@ -112,7 +111,7 @@ export function ActivationChecklist({ ctx }: { ctx: DashboardContext }) {
       ) : activation.next ? (
         <div className="gv-next">
           <div><h3>{STEP_COPY[activation.next].title}</h3>
-            <p>{STEP_COPY[activation.next].body} {activation.steps.find(s => s.id === activation.next)?.detail}</p>
+            <p>{STEP_COPY[activation.next].body}</p>
           </div>
           <StepAction ctx={ctx} step={activation.next} label={STEP_COPY[activation.next].action} primary />
         </div>

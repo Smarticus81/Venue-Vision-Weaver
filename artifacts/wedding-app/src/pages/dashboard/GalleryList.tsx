@@ -139,7 +139,7 @@ function EmptyGalleries({ ctx }: { ctx: DashboardContext }) {
             variant="outline"
             onClick={() => void runSample()}
             disabled={sample.isPending || !ctx.readiness.ready}
-            title={ctx.readiness.ready ? undefined : "Add your five venue photos first"}
+            title={ctx.readiness.ready ? undefined : "Add a venue photo first"}
             data-testid="galleries-sample"
           >
             {sample.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -152,7 +152,7 @@ function EmptyGalleries({ ctx }: { ctx: DashboardContext }) {
           Samples are not available on this server yet. Make a gallery for your next couple instead.
         </p>
       ) : !ctx.readiness.ready ? (
-        <p className="field-hint">Add your five venue photos first; every gallery is built from them.</p>
+        <p className="field-hint">Add a venue photo to create your first gallery.</p>
       ) : null}
     </div>
   );

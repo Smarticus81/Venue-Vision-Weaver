@@ -1,7 +1,7 @@
 import type { Venue, Organization } from "@workspace/db";
 import { hasUnlimitedCredits } from "./venueCredits.js";
 import { MIN_VENUE_REFERENCES } from "./referenceImage.js";
-import { venueMediaCoverageStatus, type VenueMediaCoverage } from "./venueMediaCoverage.js";
+import type { VenueMediaCoverage } from "./venueMediaCoverage.js";
 
 export function publicContactFields(venue: Venue) {
   return {
@@ -42,18 +42,10 @@ export function ownerVenueResponse(venue: Venue, org?: Organization | null) {
 
 type MediaCoverageRow = { coverage?: string | null };
 
-/**
- * The one venue-readiness rule: enough reference photos for generation AND
- * every coverage role present. The session-create guard, the public venue
- * payload and the dashboard checklist all read this.
- */
-export function isVenueReady(media: ReadonlyArray<MediaCoverageRow>): boolean {
-  return media.length >= MIN_VENUE_REFERENCES && venueMediaCoverageStatus([...media]).ready;
-}
-
-/** Coverage roles the venue still lacks reference photos for (empty when ready). */
-export function missingVenueCoverages(media: ReadonlyArray<MediaCoverageRow>): VenueMediaCoverage[] {
-  return venueMediaCoverageStatus([...media]).missing;
+/** Only photos that have passed upload validation are registered. Legacy
+ * scene labels can guide rendering, but never determine eligibility. */
+export function isVenueReady(media: readonly unknown[]): boolean {
+  return media.length >= MIN_VENUE_REFERENCES;
 }
 
 /** Cloudflare Turnstile site key when bot protection is configured; null otherwise. */
@@ -152,7 +144,7 @@ export function toPublicVenue(
     media,
     isReady: isVenueReady(media),
     bookingReady: isBookingReady(venue),
-    missingCoverages: missingVenueCoverages(media),
+    missingCoverages: [] as VenueMediaCoverage[], // Compatibility for earlier clients.
     turnstileSiteKey: turnstileSiteKey(),
   };
 }

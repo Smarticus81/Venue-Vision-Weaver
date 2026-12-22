@@ -324,7 +324,7 @@ export async function runSessionCreateGuards(
     };
   }
 
-  // Readiness: enough reference photos AND every coverage role (the same rule
+  // Readiness: at least one registered venue photo (the same rule
   // the public venue payload reports). Couple-facing copy, never setup advice.
   const media = await deps.loadVenueMedia(input.venueId);
   if (!isVenueReady(media)) {

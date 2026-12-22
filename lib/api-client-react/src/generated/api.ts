@@ -2366,7 +2366,7 @@ export const useSetSessionBooked = <
 /**
  * Organization admins only. Fetches the homepage and up to two venue
 subpages through the SSRF-guarded fetcher, keeps at most five usable,
-distinct photos with suggested coverage roles, and stamps
+distinct photos, and stamps
 websiteImportedAt. A second import within ten minutes answers 429
 (code import_cooldown).
 

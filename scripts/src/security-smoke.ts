@@ -28,16 +28,11 @@ const venueMediaCoverageModule = (await import(
   new URL("../../artifacts/api-server/src/lib/venueMediaCoverage.ts", import.meta.url).href
 )) as {
   VENUE_MEDIA_COVERAGES: readonly string[];
-  venueMediaCoverageStatus: (media: Array<{ coverage?: string | null }>) => {
-    ready: boolean;
-    missing: string[];
-  };
   preferredVenueCoveragesForScene: (sceneId: string) => string[];
 };
 
 const {
   VENUE_MEDIA_COVERAGES,
-  venueMediaCoverageStatus,
   preferredVenueCoveragesForScene,
 } = venueMediaCoverageModule;
 
@@ -192,6 +187,7 @@ const { assertReferenceImageQuality, hammingDistance } = referenceQualityModule;
 const venueResponseModule = (await import(
   new URL("../../artifacts/api-server/src/lib/venueResponse.ts", import.meta.url).href
 )) as {
+  isVenueReady: (media: readonly unknown[]) => boolean;
   ownerVenueResponse: (venue: {
     id: number;
     name: string;
@@ -421,23 +417,12 @@ try {
   assert.deepEqual(
     VENUE_MEDIA_COVERAGES,
     ["exterior", "ceremony", "reception", "detail", "natural_light"],
-    "venue media coverage contract captures the five required venue reference roles",
+    "existing scene hints stay available for tagged references",
   );
-  assert.equal(
-    venueMediaCoverageStatus(VENUE_MEDIA_COVERAGES.map((coverage) => ({ coverage }))).ready,
-    true,
-    "venue media coverage is ready only when every required role is present",
-  );
-  assert.deepEqual(
-    venueMediaCoverageStatus([
-      { coverage: "exterior" },
-      { coverage: "ceremony" },
-      { coverage: "reception" },
-      { coverage: "detail" },
-    ]).missing,
-    ["natural_light"],
-    "venue media coverage reports the specific missing reference role",
-  );
+  assert.equal(venueResponseModule.isVenueReady([]), false, "no gallery without a venue reference");
+  for (const media of [[{}], [{ coverage: "general" }], [{ coverage: "ceremony" }, { coverage: "ceremony" }]]) {
+    assert.equal(venueResponseModule.isVenueReady(media), true, "readiness never depends on photo categories");
+  }
   assert.deepEqual(
     preferredVenueCoveragesForScene("grand-venue").slice(0, 3),
     ["exterior", "ceremony", "reception"],
@@ -944,8 +929,8 @@ try {
   );
   assert.match(
     productionPreflightSql,
-    /venue_media_missing_or_invalid_coverage[\s\S]*venues_missing_required_media_coverage/s,
-    "production V1 preflight reports venues that need explicit media coverage before launch",
+    /venue_media_missing_or_invalid_coverage[\s\S]*venues_without_photos/s,
+    "preflight reports invalid labels and venues without photos",
   );
   const uploadSchema = fs.readFileSync(
     new URL("../../lib/db/src/schema/uploads.ts", import.meta.url),
@@ -1409,8 +1394,8 @@ try {
   );
   assert.match(
     openApiSpec,
-    /VenueMediaItem:[\s\S]*required: \[id, venueId, objectKey, coverage, displayOrder, createdAt\][\s\S]*VenueMediaCoverage:[\s\S]*enum: \[exterior, ceremony, reception, detail, natural_light\][\s\S]*AddVenueMediaBody:[\s\S]*required: \[objectKey, coverage\]/s,
-    "OpenAPI requires venue media coverage metadata in media responses and owner upload registration",
+    /VenueMediaItem:[\s\S]*required: \[id, venueId, objectKey, coverage, displayOrder, createdAt\][\s\S]*VenueMediaCoverage:[\s\S]*enum: \[exterior, ceremony, reception, detail, natural_light, general\][\s\S]*AddVenueMediaBody:[\s\S]*required: \[objectKey\]/s,
+    "OpenAPI allows an upload without a scene label and keeps existing response metadata",
   );
   assert.match(
     productionReadinessDocs,
@@ -1666,7 +1651,7 @@ try {
     };
     const notReady = await sessionsModule.runSessionCreateGuards(
       guardInput,
-      guardDeps([{ coverage: "exterior" }, { coverage: "ceremony" }]),
+      guardDeps([]),
     );
     assert.equal(notReady.ok, false, "session guards refuse a venue without its reference photos");
     assert.equal(notReady.status, 409);
@@ -1676,8 +1661,7 @@ try {
       [],
       "session creation blocks venues without media before checking credits or touching couple uploads",
     );
-    const readyMedia = VENUE_MEDIA_COVERAGES.map((coverage) => ({ coverage }));
-    while (readyMedia.length < 5) readyMedia.push({ coverage: "detail" });
+    const readyMedia = [{ coverage: "general" }];
     const ready = await sessionsModule.runSessionCreateGuards(guardInput, guardDeps(readyMedia));
     assert.equal(ready.ok, true, "session guards pass a ready venue with credits and valid photos");
     assert.deepEqual(touched, ["spend", "photos"], "credit check runs before photo download and validation");
@@ -1708,13 +1692,13 @@ try {
   );
   assert.match(
     venuesRoute,
-    /insert\(venueMediaTable\)[\s\S]*coverage: body\.data\.coverage[\s\S]*displayOrder: body\.data\.displayOrder/s,
-    "venue media registration stores owner-selected coverage metadata for generation reference selection",
+    /insert\(venueMediaTable\)[\s\S]*coverage: body\.data\.coverage \?\? "general"[\s\S]*displayOrder: body\.data\.displayOrder/s,
+    "venue uploads without a label are neutral, while previously supported labels still work",
   );
   assert.match(
     venuesRoute,
     /assertVenueMediaDistinct[\s\S]*hammingDistance\(newQuality\.perceptualHash, existingQuality\.perceptualHash\)[\s\S]*looks nearly identical[\s\S]*assertVenueMediaDistinct\(venue\.id, body\.data\.objectKey, newQuality\)[\s\S]*insert\(venueMediaTable\)/s,
-    "venue media registration rejects near-duplicate venue photos before they can satisfy the five-photo coverage gate",
+    "venue media registration rejects near-duplicate venue photos before storage",
   );
   assert.match(
     venuesRoute,
@@ -1944,15 +1928,11 @@ try {
       new URL(`../../artifacts/wedding-app/src/pages/dashboard/${name}`, import.meta.url),
       "utf8",
     );
-  assert.match(
-    dashboardFile("photoQueue.ts"),
-    /COVERAGE_TILES[\s\S]*"exterior"[\s\S]*"ceremony"[\s\S]*"reception"[\s\S]*"detail"[\s\S]*"natural_light"/s,
-    "owner dashboard offers one labelled tile per required venue coverage",
-  );
+  assert.doesNotMatch(dashboardFile("VenuePhotos.tsx"), /COVERAGE_TILES|nextCoverageFor/, "no forced categories");
   assert.match(
     dashboardFile("VenuePhotos.tsx"),
-    /registerPhoto = async \(objectKey: string, coverage: Coverage, displayOrder: number\)[\s\S]*addMedia\.mutateAsync\(\{ slug, data: \{ objectKey, coverage, displayOrder \} \}\)/s,
-    "owner dashboard registers venue photos with explicit coverage metadata",
+    /addMedia\.mutateAsync\(\{ slug, data: \{ objectKey, displayOrder \} \}\)/,
+    "venue uploads require neither scene labels nor guessed roles",
   );
   assert.match(
     venueOwnerPageSource,

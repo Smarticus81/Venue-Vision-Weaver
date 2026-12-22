@@ -7,8 +7,11 @@
  */
 import type { VenueMediaCoverage } from "./venueMediaCoverage";
 
+/**
+ * Upload any venue photo. Omit coverage for an unclassified image.
+ */
 export interface AddVenueMediaBody {
   objectKey: string;
-  coverage: VenueMediaCoverage;
+  coverage?: VenueMediaCoverage;
   displayOrder?: number;
 }

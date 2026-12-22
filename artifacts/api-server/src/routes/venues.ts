@@ -176,7 +176,7 @@ async function assertVenueMediaDistinct(
       VENUE_NEAR_DUPLICATE_HASH_DISTANCE
     ) {
       throw new Error(
-        `This venue photo looks nearly identical to existing venue photo ${index + 1}. Upload a different exterior, ceremony, reception, detail, or natural-light view.`,
+        `This venue photo looks nearly identical to existing venue photo ${index + 1}. Choose a different photo.`,
       );
     }
   }
@@ -591,7 +591,7 @@ router.post("/venues/:slug/media", async (req, res): Promise<void> => {
   if (duplicate) {
     res.status(409).json({
       error:
-        "This venue photo is already in the profile. Upload a different view so the gallery has enough real venue coverage.",
+        "This venue photo is already in the profile. Choose a different photo.",
     });
     return;
   }
@@ -603,7 +603,7 @@ router.post("/venues/:slug/media", async (req, res): Promise<void> => {
       error:
         err instanceof Error
           ? err.message
-          : "Upload a different venue view so the gallery has enough real venue coverage.",
+          : "Choose another clear venue photo.",
     });
     return;
   }
@@ -629,7 +629,7 @@ router.post("/venues/:slug/media", async (req, res): Promise<void> => {
       .values({
         venueId: venue.id,
         objectKey: body.data.objectKey,
-        coverage: body.data.coverage,
+        coverage: body.data.coverage ?? "general",
         displayOrder: body.data.displayOrder ?? 0,
       })
       .returning();
@@ -672,7 +672,7 @@ export function createUpdateVenueMediaHandler(deps: UpdateVenueMediaDeps = {
     }
     const body = UpdateVenueMediaBody.safeParse(req.body);
     if (!body.success) {
-      res.status(400).json({ error: "Choose one of the five photo views. Only the coverage role can be changed." });
+      res.status(400).json({ error: "Invalid photo label. Only the optional label can be changed." });
       return;
     }
     const venue = await deps.authorizeVenue(req, res, params.data.slug);

@@ -4,70 +4,14 @@
  * the five-step checklist. No React, no network.
  */
 
-export const COVERAGES = [
-  "exterior",
-  "ceremony",
-  "reception",
-  "detail",
-  "natural_light",
-] as const;
-export type Coverage = (typeof COVERAGES)[number];
-
-/** Server rule: at least this many photos AND every coverage role present. */
-export const MIN_VENUE_REFERENCES = 5;
-
-export function isCoverage(value: unknown): value is Coverage {
-  return typeof value === "string" && (COVERAGES as readonly string[]).includes(value);
-}
-
 export interface VenueReadiness {
   ready: boolean;
-  present: Coverage[];
-  missing: Coverage[];
   count: number;
-  /** Photos still needed before couples can start a gallery. */
-  needed: number;
 }
 
-export function venueReadiness(
-  media: ReadonlyArray<{ coverage?: string | null }>,
-): VenueReadiness {
-  const present = new Set<Coverage>();
-  for (const item of media) if (isCoverage(item.coverage)) present.add(item.coverage);
-  const missing = COVERAGES.filter((c) => !present.has(c));
-  const count = media.length;
-  const needed = Math.max(missing.length, MIN_VENUE_REFERENCES - count, 0);
-  return {
-    ready: missing.length === 0 && count >= MIN_VENUE_REFERENCES,
-    present: COVERAGES.filter((c) => present.has(c)),
-    missing,
-    count,
-    needed,
-  };
-}
-
-/**
- * Which coverage a new photo should default to: the first role still
- * missing, cycling past the ones already queued in this batch, then the
- * least-covered role.
- */
-export function nextCoverageFor(
-  media: ReadonlyArray<{ coverage?: string | null }>,
-  queued: ReadonlyArray<Coverage> = [],
-): Coverage {
-  const counts = new Map<Coverage, number>(COVERAGES.map((c) => [c, 0]));
-  for (const item of media) if (isCoverage(item.coverage)) counts.set(item.coverage, (counts.get(item.coverage) ?? 0) + 1);
-  for (const c of queued) counts.set(c, (counts.get(c) ?? 0) + 1);
-  let best: Coverage = COVERAGES[0];
-  let bestCount = Number.POSITIVE_INFINITY;
-  for (const c of COVERAGES) {
-    const n = counts.get(c) ?? 0;
-    if (n < bestCount) {
-      best = c;
-      bestCount = n;
-    }
-  }
-  return best;
+/** Registration already checks that the photo is usable. */
+export function venueReadiness(media: readonly unknown[]): VenueReadiness {
+  return { ready: media.length > 0, count: media.length };
 }
 
 export type ActivationStepId =
@@ -80,8 +24,6 @@ export type ActivationStepId =
 export interface ActivationStep {
   id: ActivationStepId;
   done: boolean;
-  /** Short progress note for a partially done step, e.g. "3 of 5 views". */
-  detail: string | null;
 }
 
 export interface ActivationInput {
@@ -111,20 +53,12 @@ export function computeActivation(input: ActivationInput): ActivationState {
     input.plan === "growth" ||
     input.plan === "payg";
   const steps: ActivationStep[] = [
-    {
-      id: "photos",
-      done: readiness.ready,
-      detail: readiness.ready
-        ? null
-        : readiness.count === 0
-          ? null
-          : `${readiness.present.length} of ${COVERAGES.length} views`,
-    },
-    { id: "booking_link", done: Boolean(input.bookingUrl?.trim()), detail: null },
-    { id: "tour_card", done: Boolean(input.tourCardDownloadedAt), detail: null },
-    { id: "first_gallery", done: input.coupleGalleries > 0, detail: null },
+    { id: "photos", done: readiness.ready },
+    { id: "booking_link", done: Boolean(input.bookingUrl?.trim()) },
+    { id: "tour_card", done: Boolean(input.tourCardDownloadedAt) },
+    { id: "first_gallery", done: input.coupleGalleries > 0 },
   ];
-  if (!input.unlimitedCredits) steps.push({ id: "plan", done: paid, detail: null });
+  if (!input.unlimitedCredits) steps.push({ id: "plan", done: paid });
   const doneCount = steps.filter((s) => s.done).length;
   const next = steps.find((s) => !s.done)?.id ?? null;
   return { steps, doneCount, total: steps.length, complete: next === null, next };
@@ -151,8 +85,8 @@ export function localSpendCheck(org: {
 
 /**
  * Funnel milestones crossed between two observations of the same venue in
- * this browser session: the first photo, and the moment all five views are
- * covered. Nothing fires on the first observation (a returning owner
+ * this browser session. The first saved photo also makes the venue ready.
+ * Nothing fires on the first observation (a returning owner
  * reloading a ready venue has not just activated).
  */
 export function activationMilestones(

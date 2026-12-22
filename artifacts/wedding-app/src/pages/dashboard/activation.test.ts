@@ -4,7 +4,6 @@ import {
   activationMilestones,
   computeActivation,
   localSpendCheck,
-  nextCoverageFor,
   trialDaysLeft,
   venueReadiness,
 } from "./activation.ts";
@@ -20,24 +19,12 @@ const five = ["exterior", "ceremony", "reception", "detail", "natural_light"].ma
   (coverage) => ({ coverage }),
 );
 
-test("venueReadiness needs five photos and every view", () => {
-  assert.equal(venueReadiness([]).ready, false);
-  assert.deepEqual(venueReadiness([]).missing.length, 5);
-  assert.equal(venueReadiness(five).ready, true);
-  const fourViewsFivePhotos = [...five.slice(0, 4), { coverage: "exterior" }];
-  const r = venueReadiness(fourViewsFivePhotos);
-  assert.equal(r.ready, false);
-  assert.deepEqual(r.missing, ["natural_light"]);
-  assert.equal(r.needed, 1);
-  const unknownTag = venueReadiness([...five, { coverage: "wide" }]);
-  assert.equal(unknownTag.ready, true, "unknown legacy tags do not break readiness");
-});
-
-test("nextCoverageFor picks the least-covered view and cycles through a batch", () => {
-  assert.equal(nextCoverageFor([]), "exterior");
-  assert.equal(nextCoverageFor([{ coverage: "exterior" }]), "ceremony");
-  assert.equal(nextCoverageFor([{ coverage: "exterior" }], ["ceremony", "reception"]), "detail");
-  assert.equal(nextCoverageFor(five), "exterior", "a full set starts again at the first view");
+test("one photo opens the venue, with or without legacy labels", () => {
+  assert.deepEqual(venueReadiness([]), { count: 0, ready: false });
+  for (const photo of [{}, { coverage: null }, { coverage: "general" }, { coverage: "ceremony" }]) {
+    assert.equal(venueReadiness([photo]).ready, true);
+  }
+  assert.equal(venueReadiness([{ coverage: "reception" }, { coverage: "reception" }]).ready, true);
 });
 
 test("unlimited venue can create galleries without a plan, even on an expired, empty account", () => {
@@ -73,9 +60,9 @@ test("computeActivation orders the five steps and names the next one", () => {
     plan: "trial",
     firstPaidAt: null,
   });
-  assert.equal(partial.steps[0].detail, "3 of 5 views");
-  assert.equal(partial.next, "photos");
-  assert.equal(partial.doneCount, 2);
+  assert.equal(partial.steps[0].done, true);
+  assert.equal(partial.next, "tour_card");
+  assert.equal(partial.doneCount, 3);
 
   const paygIsPaid = computeActivation({
     readiness: venueReadiness(five),
@@ -98,9 +85,8 @@ test("trialDaysLeft rounds up and floors at zero", () => {
 });
 
 test("activationMilestones fires only on transitions seen in this session", () => {
-  assert.deepEqual(activationMilestones(null, { count: 5, ready: true }), []);
-  assert.deepEqual(activationMilestones({ count: 0, ready: false }, { count: 2, ready: false }), ["first_photo"]);
-  assert.deepEqual(activationMilestones({ count: 4, ready: false }, { count: 5, ready: true }), ["venue_ready"]);
-  assert.deepEqual(activationMilestones({ count: 0, ready: false }, { count: 5, ready: true }), ["first_photo", "venue_ready"]);
-  assert.deepEqual(activationMilestones({ count: 5, ready: true }, { count: 4, ready: false }), []);
+  assert.deepEqual(activationMilestones(null, venueReadiness(five)), []);
+  assert.deepEqual(activationMilestones(venueReadiness([]), venueReadiness([{}])), ["first_photo", "venue_ready"]);
+  assert.deepEqual(activationMilestones(venueReadiness(five), venueReadiness([{}])), []);
+  assert.deepEqual(activationMilestones(venueReadiness([{}]), venueReadiness([])), []);
 });

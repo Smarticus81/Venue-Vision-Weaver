@@ -13,7 +13,7 @@ const now = Date.now();
 const daysAgo = (days: number) => new Date(now - days * 86_400_000).toISOString();
 const daysAhead = (days: number) => new Date(now + days * 86_400_000).toISOString();
 
-// Six venue photos covering every required view (VenueMediaItem).
+// Six older venue photos with optional scene hints (VenueMediaItem).
 const media = (
   ["exterior", "ceremony", "reception", "detail", "natural_light", "exterior"] as const
 ).map((coverage, i) => ({
@@ -302,7 +302,7 @@ const qaConfig = mergeConfig(config, {
                   throw new Error("Fixture write failure");
                 }
                 const { coverage } = JSON.parse(body);
-                if (!["exterior", "ceremony", "reception", "detail", "natural_light"].includes(coverage)) {
+                if (!["exterior", "ceremony", "reception", "detail", "natural_light", "general"].includes(coverage)) {
                   res.statusCode = 400;
                   res.end(JSON.stringify({ error: "Invalid coverage" }));
                   return;

@@ -78,6 +78,14 @@ export function CreateGallery({ ctx }: { ctx: DashboardContext }) {
         }
       />
 
+      {readiness.ready && spend.ok && (
+        <Note actions={
+          <Button type="button" variant="outline" size="sm" onClick={() => ctx.goTo("galleries")}>Invite a couple</Button>
+        }>
+          Prefer to let them upload their own photos? Send a link by email or text.
+        </Note>
+      )}
+
       {!readiness.ready ? (
         <Note
           tone="warn"
@@ -87,8 +95,7 @@ export function CreateGallery({ ctx }: { ctx: DashboardContext }) {
             </Button>
           }
         >
-          <strong>Venue photos first.</strong> Galleries are built from one photo of each view;{" "}
-          {readiness.needed} more {readiness.needed === 1 ? "is" : "are"} needed.
+          Add one photo of your venue to start creating galleries.
         </Note>
       ) : null}
 

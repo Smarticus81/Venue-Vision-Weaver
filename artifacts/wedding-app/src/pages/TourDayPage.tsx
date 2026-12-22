@@ -210,7 +210,7 @@ function TourForm({ ctx }: { ctx: DashboardContext }) {
 
       {!readiness.ready ? (
         <Note tone="warn">
-          <strong>Venue photos first.</strong> Add a photo for each of the five views on the dashboard, then come back.
+          Add one venue photo on the dashboard to start tour-day mode.
         </Note>
       ) : null}
       {!spend.ok ? <UpgradePanel ctx={ctx} spend={spend} source="tour_day" compact /> : null}

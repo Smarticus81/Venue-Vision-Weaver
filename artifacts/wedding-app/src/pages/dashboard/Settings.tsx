@@ -159,7 +159,7 @@ export function Settings({ ctx }: { ctx: DashboardContext }) {
         </form>
 
         <div className="grid content-start gap-6">
-          <CoupleLinkCard url={ctx.coupleUrl} venueReady={ctx.readiness.ready} />
+          <CoupleLinkCard ctx={ctx} />
           <DeliverySettings ctx={ctx} />
           <div className="dash-card grid gap-3">
             <h3 className="text-base font-semibold">At the tour</h3>

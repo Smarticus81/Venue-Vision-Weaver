@@ -7,11 +7,7 @@
 .product-video__disclosure,.product-video > p[role=status] { padding:16px 24px; font-size:12px; color:var(--dm-ink-200); }
 .product-explore { padding-top:88px; }
 .dash .dash-overview-row h1 { font-size:52px; text-transform:uppercase; }
-.dash-account-strip { display:flex; gap:28px; justify-content:space-between; align-items:center; padding:20px 0; font-size:14px; }
-.dash-account-strip > div { flex:1; }
-.dash-account-strip span { display:block; font-size:12px; color:var(--dm-text-muted); margin-top:4px; }
-.dash-account-strip .dash-clock { max-width:160px; }
-@media(max-width:640px) { .dash-account-strip { flex-wrap:wrap; gap:16px; } .dash-account-strip > div { flex-basis:40%; } .dash .dash-overview-row h1 { font-size:40px; } }
+@media(max-width:640px) { .dash .dash-overview-row h1 { font-size:40px; } }
 @media(max-width:540px) { .product-video__bar { padding:12px 16px; flex-direction:column; align-items:start; gap:0; } .product-video__disclosure { padding:12px 16px; } .product-explore { padding-top:56px; } }
 .revenue-site { background:var(--dm-canvas); }
 .revenue-site .page-width { width:min(1320px,calc(100% - 96px)); }

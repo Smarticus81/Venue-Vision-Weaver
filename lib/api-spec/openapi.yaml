@@ -925,7 +925,7 @@ paths:
       description: |
         Organization admins only. Fetches the homepage and up to two venue
         subpages through the SSRF-guarded fetcher, keeps at most five usable,
-        distinct photos with suggested coverage roles, and stamps
+        distinct photos, and stamps
         websiteImportedAt. A second import within ten minutes answers 429
         (code import_cooldown).
       parameters:
@@ -2729,7 +2729,7 @@ components:
         isReady:
           type: boolean
           description: >-
-            True when the venue has enough reference photography for couples to
+            True when the venue has at least one uploaded photo for couples to
             start a gallery (the server's session-create guard applies the same
             rule). Couple-facing surfaces must use this flag instead of
             counting media themselves.
@@ -2742,7 +2742,8 @@ components:
           description: Cloudflare Turnstile site key when bot protection is enabled on session creation; null otherwise.
         missingCoverages:
           type: array
-          description: Coverage roles the venue still lacks reference photos for (empty when ready).
+          deprecated: true
+          description: Always empty. No photo categories are required.
           items:
             $ref: "#/components/schemas/VenueMediaCoverage"
         incentiveText:
@@ -2778,8 +2779,8 @@ components:
 
     VenueMediaCoverage:
       type: string
-      enum: [exterior, ceremony, reception, detail, natural_light]
-      description: Coverage role of the venue reference photo for scene-specific generation.
+      enum: [exterior, ceremony, reception, detail, natural_light, general]
+      description: Optional scene hint. Unclassified photos use general.
 
     ListVenueMediaResponse:
       type: object
@@ -2792,7 +2793,8 @@ components:
 
     AddVenueMediaBody:
       type: object
-      required: [objectKey, coverage]
+      required: [objectKey]
+      description: Upload any venue photo. Omit coverage for an unclassified image.
       properties:
         objectKey:
           type: string

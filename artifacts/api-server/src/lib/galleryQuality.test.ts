@@ -212,7 +212,7 @@ test("couple photo problems quote our own validation text; venue setup problems 
   assert.equal(couple.category, "couple_photos");
   assert.match(couple.coupleMessage, /Couple photo 2 appears blurry/);
   const venue = describeGalleryFailure(
-    new ReferenceImageError("At least 5 venue reference photos are required. The venue owner must upload complete venue coverage before generation.", "venue"),
+    new ReferenceImageError("Add a venue photo before creating a gallery.", "venue"),
   );
   assert.equal(venue.category, "venue_setup");
   assert.ok(!venue.coupleMessage.includes("owner must upload"));

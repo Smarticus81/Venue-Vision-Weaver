@@ -325,7 +325,7 @@ test("sample gallery answers 409 demo_not_configured when the server has no demo
 });
 
 test("sample gallery refuses before copying photos when the venue is not ready, busy or at its limit", async () => {
-  const notReady = sampleDeps({ loadMedia: async () => READY_MEDIA.slice(0, 3) });
+  const notReady = sampleDeps({ loadMedia: async () => [] });
   const a = await setup.startSampleGallery(notReady.deps, 3);
   assert.deepEqual(a.ok ? null : a.code, "venue_not_ready");
   assert.ok(!notReady.calls.includes("preparePhotos"));

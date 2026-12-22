@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Globe, ImagePlus, Loader2, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import {
   useAddVenueMedia,
-  useUpdateVenueMedia,
   useDeleteVenueMedia,
   useImportVenueWebsiteMedia,
   type VenueMediaItem,
@@ -13,9 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { normalizeWebsiteInput } from "@/lib/venueSlug";
-import { isCoverage, type Coverage } from "./activation";
 import { apiErrorMessage, describeApiError } from "./errors";
-import { COVERAGE_TILES, coverageLabel, groupByCoverage, planUploads, ACCEPTED_IMAGE_TYPES } from "./photoQueue";
+import { planUploads, ACCEPTED_IMAGE_TYPES } from "./photoQueue";
 import { venueReferenceUrl } from "./storageUrls";
 import type { DashboardContext } from "./types";
 import { Note, SectionHead, formatBytes } from "./ui";
@@ -23,7 +21,6 @@ import { Note, SectionHead, formatBytes } from "./ui";
 interface QueueItem {
   id: string;
   file: File;
-  coverage: Coverage;
   preview: string;
   status: "queued" | "uploading" | "saving" | "done" | "error";
   error?: string;
@@ -31,12 +28,6 @@ interface QueueItem {
 
 let queueSeq = 0;
 
-/**
- * Venue photos as five labelled coverage tiles. Multi-file drops are planned
- * across the missing views, each file gets its own coverage picker before
- * upload, photos can be retagged or replaced, deletes ask first, and the
- * owner can pull candidate photos from their own website.
- */
 export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; importRequested: boolean }) {
   const { toast } = useToast();
   const { slug, media, venue, readiness } = ctx;
@@ -45,7 +36,6 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
   const inputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [forceCoverage, setForceCoverage] = useState<Coverage | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<VenueMediaItem | null>(null);
   const [busyMediaId, setBusyMediaId] = useState<number | null>(null);
@@ -56,13 +46,9 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
   queueRef.current = queue;
 
   const addMedia = useAddVenueMedia();
-  const updateMedia = useUpdateVenueMedia();
   const deleteMedia = useDeleteVenueMedia();
   const importMedia = useImportVenueWebsiteMedia();
   const { uploadFile, progress } = useUpload({ purpose: "venue", venueSlug: slug });
-
-  const groups = useMemo(() => groupByCoverage(media), [media]);
-  const queuedCoverages = queue.filter((q) => q.status !== "done").map((q) => q.coverage);
 
   useEffect(() => {
     return () => {
@@ -70,8 +56,8 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
     };
   }, []);
 
-  const addFiles = (files: File[], coverage: Coverage | null) => {
-    const plan = planUploads(files, media, { forceCoverage: coverage, existingQueued: queuedCoverages });
+  const addFiles = (files: File[]) => {
+    const plan = planUploads(files, media, queueRef.current.filter((q) => q.status !== "done").length);
     if (plan.rejected.some((r) => r.reason === "type")) {
       toast({ title: "Use JPG, PNG or WebP photos", variant: "destructive" });
     }
@@ -80,27 +66,20 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
     }
     if (plan.accepted.length === 0) return;
     setQueue((prev) => [
-      ...prev.filter((q) => q.status !== "done"),
-      ...plan.accepted.map(({ file, coverage: c }) => ({
+      ...prev,
+      ...plan.accepted.map((file) => ({
         id: `q${++queueSeq}`,
         file,
-        coverage: c,
         preview: URL.createObjectURL(file),
         status: "queued" as const,
       })),
     ]);
   };
 
-  const openPicker = (coverage: Coverage | null) => {
-    setForceCoverage(coverage);
-    inputRef.current?.click();
-  };
-
   const onPicked = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    addFiles(files, forceCoverage);
-    setForceCoverage(null);
+    addFiles(files);
   };
 
   const removeQueued = (id: string) => {
@@ -114,8 +93,8 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
   const patchQueue = (id: string, patch: Partial<QueueItem>) =>
     setQueue((prev) => prev.map((q) => (q.id === id ? { ...q, ...patch } : q)));
 
-  const registerPhoto = async (objectKey: string, coverage: Coverage, displayOrder: number) => {
-    await addMedia.mutateAsync({ slug, data: { objectKey, coverage, displayOrder } });
+  const registerPhoto = async (objectKey: string, displayOrder: number) => {
+    await addMedia.mutateAsync({ slug, data: { objectKey, displayOrder } });
   };
 
   const startUpload = async () => {
@@ -123,14 +102,14 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
     if (pending.length === 0) return;
     setUploading(true);
     let saved = 0;
-    let order = media.length;
+    let order = media.reduce((next, item) => Math.max(next, item.displayOrder + 1), 0);
     for (const item of pending) {
       patchQueue(item.id, { status: "uploading", error: undefined });
       try {
         const uploaded = await uploadFile(item.file);
         if (!uploaded) throw new Error("Upload failed. Check the connection and try again.");
         patchQueue(item.id, { status: "saving" });
-        await registerPhoto(uploaded.objectPath, item.coverage, order++);
+        await registerPhoto(uploaded.objectPath, order++);
         patchQueue(item.id, { status: "done" });
         saved += 1;
       } catch (err) {
@@ -163,21 +142,6 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
     }
   };
 
-  /** Retag in place; no re-upload, storage deletion or new image identity. */
-  const retag = async (item: VenueMediaItem, next: Coverage) => {
-    if (next === item.coverage) return;
-    setBusyMediaId(item.id);
-    try {
-      await updateMedia.mutateAsync({ slug, mediaId: item.id, data: { coverage: next } });
-      toast({ title: `Moved to ${coverageLabel(next)}` });
-    } catch (err) {
-      toast({ title: "Could not retag the photo", description: apiErrorMessage(err, "Try again."), variant: "destructive" });
-    } finally {
-      setBusyMediaId(null);
-      await ctx.refreshMedia();
-    }
-  };
-
   const onReplacePicked = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -188,9 +152,9 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
     try {
       const uploaded = await uploadFile(file);
       if (!uploaded) throw new Error("Upload failed.");
-      await registerPhoto(uploaded.objectPath, target.coverage, target.displayOrder);
+      await registerPhoto(uploaded.objectPath, target.displayOrder);
       await deleteMedia.mutateAsync({ slug, mediaId: target.id });
-      toast({ title: `${coverageLabel(target.coverage)} photo replaced` });
+      toast({ title: "Venue photo replaced" });
     } catch (err) {
       toast({ title: "Could not replace the photo", description: apiErrorMessage(err, "The old photo is still in place."), variant: "destructive" });
     } finally {
@@ -212,7 +176,7 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
         );
       } else {
         setImportNote(
-          `${result.imported.length} ${result.imported.length === 1 ? "photo" : "photos"} imported from your website. Check each tile and move or remove anything that is off.`,
+          `${result.imported.length} ${result.imported.length === 1 ? "photo" : "photos"} imported from your website. Remove any photos you don’t want to use.`,
         );
       }
       if (result.warnings.length > 0) setImportNote((n) => `${n ?? ""} ${result.warnings[0]}`.trim());
@@ -241,14 +205,12 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
       <SectionHead
         id="venue-photos-title"
         title="Venue photos"
-        description={
-          readiness.ready
-            ? "All five views covered. Galleries are built from these, so swap in better photos any time."
-            : `Add one photo for each view. ${readiness.needed} more and couples can start.`
-        }
+        description={readiness.ready
+          ? "These photos guide every gallery and video. Add more angles whenever you like."
+          : "One clear photo of your venue is enough. Add more if you’d like to show different spaces."}
         aside={
           <>
-            <Button type="button" variant="outline" onClick={() => openPicker(null)} disabled={uploading} data-testid="venue-photos-add">
+            <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={uploading} data-testid="venue-photos-add">
               <ImagePlus className="h-4 w-4" /> Add photos
             </Button>
             {venue.websiteUrl && canImport ? (
@@ -280,7 +242,7 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
         <Note role="status">Reading {venue.websiteUrl?.replace(/^https?:\/\//, "")} for photos of your spaces…</Note>
       ) : null}
 
-      {!venue.websiteUrl && media.length < 5 && canImport ? (
+      {!venue.websiteUrl && canImport ? (
         <form
           className="dash-card dash-card-tight flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(e) => {
@@ -300,7 +262,7 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
               aria-describedby="import-website-hint"
             />
             <p id="import-website-hint" className="field-hint">
-              We save the address on your venue and pull the space photos it shows. You confirm every one.
+              We’ll save this address and import photos. You can remove any you don’t want to use.
             </p>
           </div>
           <Button type="submit" variant="outline" disabled={!websiteNormalized || importMedia.isPending} data-testid="venue-photos-import">
@@ -315,7 +277,6 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
           <div className="dash-section-head">
             <div>
               <h2 className="text-lg">Ready to upload</h2>
-              <p>Check the view for each photo. Change it with the picker before you upload.</p>
             </div>
             <Button type="button" variant="brand" onClick={() => void startUpload()} disabled={uploading || uploadable === 0} data-testid="venue-photos-upload">
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
@@ -338,24 +299,6 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
                     </div>
                   ) : null}
                 </div>
-                <label className="sr-only" htmlFor={`cov-${item.id}`}>
-                  View for {item.file.name}
-                </label>
-                <select
-                  id={`cov-${item.id}`}
-                  className="dash-select"
-                  value={item.coverage}
-                  disabled={item.status === "uploading" || item.status === "saving"}
-                  onChange={(e) => {
-                    if (isCoverage(e.target.value)) patchQueue(item.id, { coverage: e.target.value });
-                  }}
-                >
-                  {COVERAGE_TILES.map((tile) => (
-                    <option key={tile.coverage} value={tile.coverage}>
-                      {tile.label}
-                    </option>
-                  ))}
-                </select>
                 <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${item.file.name} from the upload`} onClick={() => removeQueued(item.id)} disabled={item.status === "uploading" || item.status === "saving"}>
                   <X className="h-4 w-4" />
                 </Button>
@@ -365,102 +308,52 @@ export function VenuePhotos({ ctx, importRequested }: { ctx: DashboardContext; i
         </div>
       ) : null}
 
-      <div className="coverage-grid">
-        {COVERAGE_TILES.map((tile) => {
-          const items = groups.get(tile.coverage) ?? [];
-          const filled = items.length > 0;
-          const queuedHere = activeQueue.filter((q) => q.coverage === tile.coverage).length;
-          return (
-            <article
-              key={tile.coverage}
-              className="coverage-tile"
-              data-filled={filled ? "true" : "false"}
-              data-target={!filled && readiness.missing[0] === tile.coverage ? "true" : "false"}
-              data-testid={`coverage-tile-${tile.coverage}`}
-              aria-label={`${tile.label}: ${filled ? `${items.length} ${items.length === 1 ? "photo" : "photos"}` : "no photo yet"}`}
-            >
-              <div className="coverage-tile-head">
-                <strong>{tile.label}</strong>
-                <span className={filled ? "eyebrow text-success" : "eyebrow text-muted-foreground"}>
-                  {filled ? `${items.length} ${items.length === 1 ? "photo" : "photos"}` : queuedHere > 0 ? `${queuedHere} queued` : "Missing"}
-                </span>
-              </div>
-              <div className="coverage-tile-media">
-                {filled ? (
-                  items.map((item) => (
-                    <div key={item.id} className="coverage-thumb">
-                      <img
-                        src={venueReferenceUrl(item.objectKey, slug)}
-                        alt={`${tile.label} reference photo`}
-                        loading="lazy"
-                        onError={(event) => {
-                          event.currentTarget.style.visibility = "hidden";
-                        }}
-                      />
-                      {busyMediaId === item.id ? (
-                        <div className="absolute inset-0 grid place-items-center bg-ink/60 text-ink-foreground" role="status">
-                          <Loader2 className="h-5 w-5 animate-spin" />
-                          <span className="sr-only">Working on this photo</span>
-                        </div>
-                      ) : (
-                        <div className="coverage-thumb-actions">
-                          <label className="sr-only" htmlFor={`retag-${item.id}`}>
-                            Change view for this photo
-                          </label>
-                          <select
-                            id={`retag-${item.id}`}
-                            value={item.coverage}
-                            onChange={(e) => {
-                              if (isCoverage(e.target.value)) void retag(item, e.target.value);
-                            }}
-                            data-testid={`venue-media-retag-${item.id}`}
-                          >
-                            {COVERAGE_TILES.map((opt) => (
-                              <option key={opt.coverage} value={opt.coverage}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Replace this ${tile.label.toLowerCase()} photo`}
-                              onClick={() => {
-                                setReplaceTarget(item);
-                                replaceInputRef.current?.click();
-                              }}
-                            >
-                              <RefreshCw className="h-3.5 w-3.5" />
-                            </button>
-                            <button type="button" aria-label={`Delete this ${tile.label.toLowerCase()} photo`} onClick={() => setDeleteTarget(item)} data-testid={`venue-media-delete-${item.id}`}>
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <div className="coverage-tile-empty">
-                    <span>{tile.hint}</span>
-                  </div>
-                )}
-                <p className="coverage-tile-hint">Used for: {tile.scene.toLowerCase()}.</p>
-              </div>
-              <button type="button" className="coverage-tile-add" onClick={() => openPicker(tile.coverage)} disabled={uploading}>
-                <ImagePlus className="h-4 w-4" /> {filled ? "Add another" : `Add ${tile.label.toLowerCase()} photo`}
-              </button>
-            </article>
-          );
-        })}
-      </div>
+      {media.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg">{media.length} {media.length === 1 ? "photo" : "photos"} saved</h2>
+            <Button type="button" variant="outline" onClick={() => ctx.goTo("galleries")} data-testid="venue-share-link">
+              Invite a couple
+            </Button>
+          </div>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="venue-photo-library">
+            {media.map((item, index) => (
+              <li key={item.id} className="overflow-hidden rounded-lg border border-card-border bg-card">
+                <img
+                  className="aspect-[4/3] w-full bg-soft object-cover"
+                  src={venueReferenceUrl(item.objectKey, slug)}
+                  alt={`${venue.name} photo ${index + 1}`}
+                  loading="lazy"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-1 p-2">
+                  <Button type="button" variant="ghost" size="sm"
+                    aria-label={`Replace photo ${index + 1}`}
+                    disabled={busyMediaId !== null || uploading}
+                    onClick={() => {
+                      setReplaceTarget(item);
+                      replaceInputRef.current?.click();
+                    }}>
+                    {busyMediaId === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    Replace
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" className="text-destructive"
+                    aria-label={`Remove photo ${index + 1}`} data-testid={`venue-media-delete-${item.id}`}
+                    disabled={busyMediaId !== null || uploading} onClick={() => setDeleteTarget(item)}>
+                    <Trash2 className="h-4 w-4" /> Remove
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && !deleteMedia.isPending && setDeleteTarget(null)}>
         <DialogContent>
-          <DialogTitle>Remove this {deleteTarget ? coverageLabel(deleteTarget.coverage).toLowerCase() : ""} photo?</DialogTitle>
+          <DialogTitle>Remove this photo?</DialogTitle>
           <DialogDescription>
-            {deleteTarget && (groups.get(deleteTarget.coverage)?.length ?? 0) <= 1
-              ? "It is the only photo for this view, so couples will not be able to start a gallery until you add another."
+            {media.length === 1
+              ? "This is your last photo. New galleries will pause until you add another."
               : "Galleries already made keep their images. New ones will stop using this photo."}
           </DialogDescription>
           <DialogFooter>

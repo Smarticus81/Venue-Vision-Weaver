@@ -60,7 +60,7 @@ export function captureHint(issues: ReadonlyArray<CaptureIssue>, photoCount: num
     case undefined:
       return null;
     case "venue_not_ready":
-      return "Finish your five venue photos first.";
+      return "Add a venue photo first.";
     case "spend_blocked":
       return "Add credits or pick a plan to start this gallery.";
     case "photos": {
@@ -111,7 +111,7 @@ export function addCouplePhotos<F extends { type: string }>(
 export function createSessionErrorCopy(code: string | null | undefined, fallback: string): string {
   switch (code) {
     case "venue_not_ready":
-      return "The venue needs all five photo views before galleries can start.";
+      return "Add a venue photo before starting a gallery.";
     case "photo_count":
       return `Use ${MIN_COUPLE_PHOTOS} or ${MAX_COUPLE_PHOTOS} photos of the couple.`;
     case "invalid_email":

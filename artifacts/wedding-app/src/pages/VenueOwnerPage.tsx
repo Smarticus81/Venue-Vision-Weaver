@@ -198,8 +198,7 @@ function DashboardShell() {
   // Short badges so a label never wraps in the 232px rail; the long form is the accessible name.
   const badges: Partial<Record<DashboardTab, { short: string; long: string }>> = {};
   if (!readiness.ready) {
-    const n = readiness.missing.length || readiness.needed;
-    badges.photos = { short: String(n), long: `${n} ${n === 1 ? "view" : "views"} to add` };
+    badges.photos = { short: "1", long: "one photo to add" };
   }
   const rendering = ctx.sessions.filter((s) => s.status === "pending" || s.status === "processing").length;
   if (rendering > 0) badges.galleries = { short: String(rendering), long: `${rendering} rendering` };
@@ -311,8 +310,7 @@ function DashboardShell() {
 
           {initial.welcome && tab === "photos" && !readiness.ready ? (
             <Note tone="success" role="status">
-              <strong>{venue.name} is set up.</strong> Add a photo for each of the five views below and your couple link
-              opens.
+              <strong>{venue.name} is set up.</strong> Add one photo to open your couple link.
             </Note>
           ) : null}
 
@@ -320,13 +318,13 @@ function DashboardShell() {
 
           {tab === "galleries" ? (
             <>
+              {readiness.ready && <CoupleLinkCard ctx={ctx} />}
               <ActivationChecklist ctx={ctx} />
               <GalleryList ctx={ctx} />
-              {readiness.ready ? <CoupleLinkCard url={ctx.coupleUrl} venueReady /> : null}
             </>
           ) : null}
           {tab === "new" ? <CreateGallery ctx={ctx} /> : null}
-          {tab === "photos" ? <VenuePhotos ctx={ctx} importRequested={initial.importRequested} /> : null}
+          {tab === "photos" ? <VenuePhotos key={slug} ctx={ctx} importRequested={initial.importRequested} /> : null}
           {tab === "settings" ? <Settings ctx={ctx} /> : null}
           {tab === "billing" ? <Billing ctx={ctx} /> : null}
         </main>

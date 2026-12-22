@@ -49,7 +49,7 @@ export function OverviewHeader({ ctx }: { ctx: DashboardContext }) {
       <div className="dash-overview-row">
         <h1 id="dash-venue-name">{venue.name}</h1>
         <p className={readiness.ready ? "dash-status text-success" : "dash-status text-brand"}>
-          {readiness.ready ? "Ready for tours" : readiness.count === 0 ? "Needs venue photos" : `${readiness.missing.length} views still missing`}
+          {readiness.ready ? "Ready for tours" : "Add a venue photo"}
         </p>
       </div>
       <div className="dash-stat-row">

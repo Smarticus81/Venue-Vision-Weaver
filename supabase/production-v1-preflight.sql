@@ -65,22 +65,13 @@ SELECT
   COUNT(*) AS row_count
 FROM venue_media
 WHERE coverage IS NULL
-   OR coverage NOT IN ('exterior', 'ceremony', 'reception', 'detail', 'natural_light');
+   OR coverage NOT IN ('exterior', 'ceremony', 'reception', 'detail', 'natural_light', 'general');
 
 SELECT
-  'venues_missing_required_media_coverage' AS check_name,
+  'venues_without_photos' AS check_name,
   COUNT(*) AS row_count
 FROM venues v
-WHERE EXISTS (
-  SELECT 1
-  FROM unnest(ARRAY['exterior', 'ceremony', 'reception', 'detail', 'natural_light']) AS required_coverage(coverage)
-  WHERE NOT EXISTS (
-    SELECT 1
-    FROM venue_media vm
-    WHERE vm.venue_id = v.id
-      AND vm.coverage = required_coverage.coverage
-  )
-);
+WHERE NOT EXISTS (SELECT 1 FROM venue_media vm WHERE vm.venue_id = v.id);
 
 SELECT
   'duplicate_trial_grantees' AS check_name,

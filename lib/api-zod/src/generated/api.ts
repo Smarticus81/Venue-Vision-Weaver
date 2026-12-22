@@ -128,10 +128,9 @@ export const GetVenueResponse = zod
             "reception",
             "detail",
             "natural_light",
+            "general",
           ])
-          .describe(
-            "Coverage role of the venue reference photo for scene-specific generation.",
-          ),
+          .describe("Optional scene hint. Unclassified photos use general."),
         displayOrder: zod.number(),
         createdAt: zod.coerce.date(),
       }),
@@ -139,7 +138,7 @@ export const GetVenueResponse = zod
     isReady: zod
       .boolean()
       .describe(
-        "True when the venue has enough reference photography for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves.",
+        "True when the venue has at least one uploaded photo for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves.",
       ),
     bookingReady: zod
       .boolean()
@@ -161,14 +160,11 @@ export const GetVenueResponse = zod
             "reception",
             "detail",
             "natural_light",
+            "general",
           ])
-          .describe(
-            "Coverage role of the venue reference photo for scene-specific generation.",
-          ),
+          .describe("Optional scene hint. Unclassified photos use general."),
       )
-      .describe(
-        "Coverage roles the venue still lacks reference photos for (empty when ready).",
-      ),
+      .describe("Always empty. No photo categories are required."),
     incentiveText: zod
       .string()
       .nullish()
@@ -553,10 +549,15 @@ export const ListVenueMediaResponse = zod.object({
       venueId: zod.number(),
       objectKey: zod.string(),
       coverage: zod
-        .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
-        .describe(
-          "Coverage role of the venue reference photo for scene-specific generation.",
-        ),
+        .enum([
+          "exterior",
+          "ceremony",
+          "reception",
+          "detail",
+          "natural_light",
+          "general",
+        ])
+        .describe("Optional scene hint. Unclassified photos use general."),
       displayOrder: zod.number(),
       createdAt: zod.coerce.date(),
     }),
@@ -570,15 +571,23 @@ export const AddVenueMediaParams = zod.object({
   slug: zod.coerce.string(),
 });
 
-export const AddVenueMediaBody = zod.object({
-  objectKey: zod.string(),
-  coverage: zod
-    .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
-    .describe(
-      "Coverage role of the venue reference photo for scene-specific generation.",
-    ),
-  displayOrder: zod.number().optional(),
-});
+export const AddVenueMediaBody = zod
+  .object({
+    objectKey: zod.string(),
+    coverage: zod
+      .enum([
+        "exterior",
+        "ceremony",
+        "reception",
+        "detail",
+        "natural_light",
+        "general",
+      ])
+      .optional()
+      .describe("Optional scene hint. Unclassified photos use general."),
+    displayOrder: zod.number().optional(),
+  })
+  .describe("Upload any venue photo. Omit coverage for an unclassified image.");
 
 /**
  * Organization members only. Updates only the coverage role of a photo belonging to the authorized venue. Image identity, object key, order and quality metadata are preserved.
@@ -592,10 +601,15 @@ export const UpdateVenueMediaParams = zod.object({
 
 export const UpdateVenueMediaBody = zod.object({
   coverage: zod
-    .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
-    .describe(
-      "Coverage role of the venue reference photo for scene-specific generation.",
-    ),
+    .enum([
+      "exterior",
+      "ceremony",
+      "reception",
+      "detail",
+      "natural_light",
+      "general",
+    ])
+    .describe("Optional scene hint. Unclassified photos use general."),
 });
 
 export const UpdateVenueMediaResponse = zod.object({
@@ -603,10 +617,15 @@ export const UpdateVenueMediaResponse = zod.object({
   venueId: zod.number(),
   objectKey: zod.string(),
   coverage: zod
-    .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
-    .describe(
-      "Coverage role of the venue reference photo for scene-specific generation.",
-    ),
+    .enum([
+      "exterior",
+      "ceremony",
+      "reception",
+      "detail",
+      "natural_light",
+      "general",
+    ])
+    .describe("Optional scene hint. Unclassified photos use general."),
   displayOrder: zod.number(),
   createdAt: zod.coerce.date(),
 });
@@ -754,9 +773,10 @@ export const GetSessionResponse = zod
                 "reception",
                 "detail",
                 "natural_light",
+                "general",
               ])
               .describe(
-                "Coverage role of the venue reference photo for scene-specific generation.",
+                "Optional scene hint. Unclassified photos use general.",
               ),
             displayOrder: zod.number(),
             createdAt: zod.coerce.date(),
@@ -765,7 +785,7 @@ export const GetSessionResponse = zod
         isReady: zod
           .boolean()
           .describe(
-            "True when the venue has enough reference photography for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves.",
+            "True when the venue has at least one uploaded photo for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves.",
           ),
         bookingReady: zod
           .boolean()
@@ -787,14 +807,13 @@ export const GetSessionResponse = zod
                 "reception",
                 "detail",
                 "natural_light",
+                "general",
               ])
               .describe(
-                "Coverage role of the venue reference photo for scene-specific generation.",
+                "Optional scene hint. Unclassified photos use general.",
               ),
           )
-          .describe(
-            "Coverage roles the venue still lacks reference photos for (empty when ready).",
-          ),
+          .describe("Always empty. No photo categories are required."),
         incentiveText: zod
           .string()
           .nullish()
@@ -969,9 +988,10 @@ export const GetSessionByTokenResponse = zod
                 "reception",
                 "detail",
                 "natural_light",
+                "general",
               ])
               .describe(
-                "Coverage role of the venue reference photo for scene-specific generation.",
+                "Optional scene hint. Unclassified photos use general.",
               ),
             displayOrder: zod.number(),
             createdAt: zod.coerce.date(),
@@ -980,7 +1000,7 @@ export const GetSessionByTokenResponse = zod
         isReady: zod
           .boolean()
           .describe(
-            "True when the venue has enough reference photography for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves.",
+            "True when the venue has at least one uploaded photo for couples to start a gallery (the server's session-create guard applies the same rule). Couple-facing surfaces must use this flag instead of counting media themselves.",
           ),
         bookingReady: zod
           .boolean()
@@ -1002,14 +1022,13 @@ export const GetSessionByTokenResponse = zod
                 "reception",
                 "detail",
                 "natural_light",
+                "general",
               ])
               .describe(
-                "Coverage role of the venue reference photo for scene-specific generation.",
+                "Optional scene hint. Unclassified photos use general.",
               ),
           )
-          .describe(
-            "Coverage roles the venue still lacks reference photos for (empty when ready).",
-          ),
+          .describe("Always empty. No photo categories are required."),
         incentiveText: zod
           .string()
           .nullish()
@@ -1270,7 +1289,7 @@ export const SetSessionBookedResponse = zod.object({
 /**
  * Organization admins only. Fetches the homepage and up to two venue
 subpages through the SSRF-guarded fetcher, keeps at most five usable,
-distinct photos with suggested coverage roles, and stamps
+distinct photos, and stamps
 websiteImportedAt. A second import within ten minutes answers 429
 (code import_cooldown).
 
@@ -1294,10 +1313,15 @@ export const ImportVenueWebsiteMediaResponse = zod.object({
       venueId: zod.number(),
       objectKey: zod.string(),
       coverage: zod
-        .enum(["exterior", "ceremony", "reception", "detail", "natural_light"])
-        .describe(
-          "Coverage role of the venue reference photo for scene-specific generation.",
-        ),
+        .enum([
+          "exterior",
+          "ceremony",
+          "reception",
+          "detail",
+          "natural_light",
+          "general",
+        ])
+        .describe("Optional scene hint. Unclassified photos use general."),
       displayOrder: zod.number(),
       createdAt: zod.coerce.date(),
     }),

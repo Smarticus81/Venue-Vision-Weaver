@@ -330,6 +330,28 @@ function runDeps(store: GalleryStore, overrides: Partial<GalleryRunDeps> = {}) {
 
 const session = { id: 42, venueId: 3, kind: "couple" } as CoupleSession;
 
+test("one unlabelled venue photo anchors all four scenes and the couple's reel", async () => {
+  const { store, rows, readyCalls } = memoryStore();
+  let uploads = 0;
+  const { deps, reelInputs } = runDeps(store, {
+    generateStill: async (params) => {
+      assert.deepEqual(params.venueReferences, [ref]);
+      return stillResult();
+    },
+  });
+  const result = await processGallerySession({
+    session, style,
+    coupleBuffers: [ref, ref],
+    venueBuffers: [ref],
+    uploadBuffer: async (_buffer, type) => `/objects/uploads/${++uploads}.${type === "video/mp4" ? "mp4" : "jpg"}`,
+  }, deps);
+  assert.ok(result.readySession);
+  assert.equal(readyCalls(), 1);
+  assert.equal(rows.filter((row) => row.assetType === "image").length, 4);
+  assert.equal(rows.filter((row) => row.assetType === "video").length, 1);
+  assert.deepEqual(reelInputs.map((slides) => slides.length), [4]);
+});
+
 test("a failing scene keeps the other accepted frames stored and fails with the scene summary", async () => {
   const { store, rows, readyCalls } = memoryStore();
   let uploads = 0;

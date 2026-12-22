@@ -6,13 +6,10 @@ import test from "node:test";
 process.env.DATABASE_URL ??= "postgresql://test:test@localhost:5432/test";
 
 const sessions = await import("./sessions.js");
-const { VENUE_MEDIA_COVERAGES } = await import("../lib/venueMediaCoverage.js");
-
 type GuardDeps = import("./sessions.js").SessionCreateGuardDeps;
 type GuardInput = import("./sessions.js").SessionCreateGuardInput;
 
-const READY_MEDIA = [...VENUE_MEDIA_COVERAGES.map((coverage) => ({ coverage }))];
-while (READY_MEDIA.length < 5) READY_MEDIA.push({ coverage: "detail" });
+const READY_MEDIA = [{ coverage: "general" }];
 
 const INPUT: GuardInput = {
   venueId: 9,
@@ -78,8 +75,8 @@ test("rate limit refuses before anything else is loaded", async () => {
   assert.equal(!result.ok && result.body.code, "rate_limited");
 });
 
-test("a venue missing coverage roles answers 409 venue_not_ready before credits or photos are touched", async () => {
-  const deps = passingDeps({ loadVenueMedia: async () => READY_MEDIA.slice(0, 2) });
+test("a venue without photos answers 409 venue_not_ready before credits or photos are touched", async () => {
+  const deps = passingDeps({ loadVenueMedia: async () => [] });
   const result = await sessions.runSessionCreateGuards(INPUT, deps);
   assert.equal(!result.ok && result.status, 409);
   assert.equal(!result.ok && result.body.code, "venue_not_ready");
